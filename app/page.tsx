@@ -1,11 +1,11 @@
 'use client';
 
 import Image from 'next/image';
-import { useUser } from '@clerk/nextjs';
+
 import { useRouter } from 'next/navigation';
 
 export default function HomePage() {
-  const { isSignedIn } = useUser();
+
   const router = useRouter();
 
   const slideshowImages = [
@@ -21,11 +21,7 @@ export default function HomePage() {
   const scrollingImages = [...slideshowImages, ...slideshowImages];
 
   const handleWaitlistClick = () => {
-    if (isSignedIn) {
-      router.push('/waitlist');
-    } else {
-      router.push('/signup?redirect_url=/waitlist');
-    }
+    router.push("/waitv2" + window.location.search);
   };
 
   return (
