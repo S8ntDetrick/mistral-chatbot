@@ -2,25 +2,17 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useAuth, useSignIn, useSignUp } from "@clerk/nextjs";
+import { useAuth, SignIn } from "@clerk/nextjs";
 import {
   useState,
   useEffect,
   useCallback,
-  type FormEvent,
 } from "react";
 
 const EBOOK_URL = "https://www.saintandicon.com/";
 
 export default function WaitlistPage() {
   const { isLoaded, isSignedIn } = useAuth();
-  const { signUp } = useSignUp();
-  const { signIn } = useSignIn();
-
-  const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
-  const [verifying, setVerifying] = useState(false);
-  const [mode, setMode] = useState<"signup" | "signin">("signup");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -60,130 +52,14 @@ export default function WaitlistPage() {
 
   useEffect(() => {
     if (isLoaded && isSignedIn) {
-      const timer = window.setTimeout(() => void completeRegistration(), 0);
+      const timer = window.setTimeout(
+        () => void completeRegistration(),
+        0
+      );
+
       return () => window.clearTimeout(timer);
     }
   }, [isLoaded, isSignedIn, completeRegistration]);
-
-  // Send email verification code.
-
-  async function handleEmailSubmit(
-    e: FormEvent<HTMLFormElement>
-  ) {
-    e.preventDefault();
-
-    if (!signUp || !signIn || loading) return;
-
-    setLoading(true);
-    setError("");
-
-    try {
-      if (mode === "signup") {
-        const result = await signUp.create({
-          emailAddress: email.trim(),
-        });
-
-        if (result.error) throw result.error;
-
-        const verification =
-          await signUp.verifications.sendEmailCode();
-
-        if (verification.error) throw verification.error;
-      } else {
-        const result = await signIn.create({
-          identifier: email.trim(),
-        });
-
-        if (result.error) throw result.error;
-
-        const verification =
-          await signIn.emailCode.sendCode();
-
-        if (verification.error) throw verification.error;
-      }
-
-      setVerifying(true);
-    } catch {
-      setError(
-        mode === "signup"
-          ? "Unable to register. If you already have an account, select Sign in."
-          : "Unable to send your code. Please check your email."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  // Verify email and establish Clerk session.
-
-  async function handleVerification(
-    e: FormEvent<HTMLFormElement>
-  ) {
-    e.preventDefault();
-
-    if (!signUp || !signIn || loading) return;
-
-    setLoading(true);
-    setError("");
-
-    try {
-      if (mode === "signup") {
-        const result =
-          await signUp.verifications.verifyEmailCode({
-            code,
-          });
-
-        if (result.error) throw result.error;
-
-        if (signUp.status !== "complete") {
-          throw new Error("Additional verification required.");
-        }
-
-        const finalized = await signUp.finalize({ navigate: () => { window.location.reload(); } });
-
-        if (finalized.error) throw finalized.error;
-      } else {
-        const result = await signIn.emailCode.verifyCode({
-          code,
-        });
-
-        if (result.error) throw result.error;
-
-        if (signIn.status !== "complete") {
-          throw new Error("Additional verification required.");
-        }
-
-        const finalized = await signIn.finalize({ navigate: () => { window.location.reload(); } });
-
-        if (finalized.error) throw finalized.error;
-      }
-    } catch (err: unknown) {
-      const error = err as {
-        errors?: {
-          code?: string;
-          message?: string;
-          longMessage?: string;
-        }[];
-        code?: string;
-        message?: string;
-      };
-
-      const clerkError = error?.errors?.[0];
-
-      const errorCode =
-        clerkError?.code || error?.code || "Unknown";
-
-      const errorMessage =
-        clerkError?.longMessage ||
-        clerkError?.message ||
-        error?.message ||
-        "Verification failed.";
-
-      setError(`Clerk Error (${errorCode}): ${errorMessage}`);
-    } finally {
-      setLoading(false);
-    }
-  }
 
   return (
     <main className="min-h-screen bg-[#080808] text-white">
@@ -277,122 +153,8 @@ export default function WaitlistPage() {
 
             </div>
 
-          ) : !verifying ? (
-
-            <form
-              onSubmit={handleEmailSubmit}
-              className="mt-8 space-y-3"
-            >
-
-              <label htmlFor="email" className="sr-only">
-                Email address
-              </label>
-
-              <input
-                id="email"
-                type="email"
-                autoComplete="email"
-                placeholder="Enter your email address"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                className="w-full rounded-lg border border-white/15 bg-[#141414] px-5 py-4 text-white outline-none transition focus:border-[#F59E0B]"
-              />
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full rounded-lg bg-[#F59E0B] px-5 py-4 font-bold text-black transition hover:bg-[#fbbf24] disabled:opacity-50"
-              >
-                {loading
-                  ? "Please wait..."
-                  : mode === "signup"
-                    ? "Join the Faith-Based AI Waitlist"
-                    : "Sign In"}
-              </button>
-
-              <p className="pt-2 text-center text-sm text-gray-500">
-
-                {mode === "signup"
-                  ? "Already registered? "
-                  : "New to S8NT? "}
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode(
-                      mode === "signup"
-                        ? "signin"
-                        : "signup"
-                    );
-                    setError("");
-                  }}
-                  className="text-[#F59E0B] hover:underline"
-                >
-                  {mode === "signup"
-                    ? "Sign in"
-                    : "Join now"}
-                </button>
-
-              </p>
-
-            </form>
-
           ) : (
-
-            <form
-              onSubmit={handleVerification}
-              className="mt-8 space-y-3"
-            >
-
-              <h2 className="text-xl font-bold">
-                Verify your email
-              </h2>
-
-              <p className="text-sm text-gray-400">
-                Enter the verification code sent to {email}.
-              </p>
-
-              <label htmlFor="code" className="sr-only">
-                Verification code
-              </label>
-
-              <input
-                id="code"
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                placeholder="Enter verification code"
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                required
-                className="w-full rounded-lg border border-white/15 bg-[#141414] px-5 py-4 text-white outline-none focus:border-[#F59E0B]"
-              />
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full rounded-lg bg-[#F59E0B] px-5 py-4 font-bold text-black disabled:opacity-50"
-              >
-                {loading
-                  ? "Verifying..."
-                  : "Verify Email"}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setVerifying(false);
-                  setCode("");
-                  setError("");
-                }}
-                className="w-full text-sm text-gray-400 hover:text-white"
-              >
-                Change email or request another code
-              </button>
-
-            </form>
-
+            <WaitlistAuth />
           )}
 
           {error && (
@@ -403,8 +165,6 @@ export default function WaitlistPage() {
               {error}
             </p>
           )}
-
-          <div id="clerk-captcha" className="mt-3" />
 
         </div>
 
@@ -484,6 +244,7 @@ export default function WaitlistPage() {
               className="mx-auto mt-3 block w-fit text-sm font-semibold text-white underline underline-offset-4 hover:text-[#F59E0B] sm:mx-0"
             >
               Explore the Ebook <span aria-hidden="true">↗</span>
+
               <span className="sr-only">
                 (opens in a new tab)
               </span>
@@ -491,12 +252,15 @@ export default function WaitlistPage() {
 
             {/* RETURN TO SIGNUP */}
 
-            <a
-              href="#signup"
+            <button
+              type="button"
+              onClick={() =>
+                document.getElementById("signup")?.scrollIntoView()
+              }
               className="mt-3 inline-block text-sm font-bold text-[#F59E0B] hover:underline"
             >
               Join the waitlist to get started
-            </a>
+            </button>
 
           </div>
 
@@ -535,5 +299,48 @@ export default function WaitlistPage() {
       </footer>
 
     </main>
+  );
+}
+
+// =========================
+// CLERK AUTHENTICATION
+// =========================
+
+function WaitlistAuth() {
+  const [returnUrl, setReturnUrl] = useState("");
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+
+    url.hash = "";
+
+    setReturnUrl(url.href);
+  }, []);
+
+  if (!returnUrl) {
+    return <p role="status">Loading...</p>;
+  }
+
+  return (
+    <div className="mt-8 flex justify-center text-left">
+
+      <SignIn
+        routing="hash"
+        withSignUp
+        forceRedirectUrl={returnUrl}
+        signUpForceRedirectUrl={returnUrl}
+        appearance={{
+          variables: {
+            colorPrimary: "#F59E0B",
+            colorPrimaryForeground: "#080808",
+            colorBackground: "#141414",
+            colorForeground: "#FFFFFF",
+            colorInputBackground: "#222222",
+            colorInputForeground: "#FFFFFF",
+          },
+        }}
+      />
+
+    </div>
   );
 }
