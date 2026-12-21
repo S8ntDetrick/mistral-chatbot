@@ -2,19 +2,19 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useAuth, useClerk } from "@clerk/nextjs";
+import { useWaitlist, signOut, waitlistFetch } from "@/lib/waitlistClient";
 import { useEffect, useState } from "react";
 
 const EBOOK_URL = "https://www.saintandicon.com/";
 
 export default function ReferralPage() {
-  const { userId } = useAuth();
+  const { userId } = useWaitlist();
   return <ReferralDashboard key={userId ?? "guest"} />;
 }
 
 function ReferralDashboard() {
-  const { isLoaded, isSignedIn, userId } = useAuth();
-  const { signOut } = useClerk();
+  const { isLoaded, isSignedIn, userId } = useWaitlist();
+  
 
   const [copied, setCopied] = useState(false);
 
@@ -37,7 +37,7 @@ function ReferralDashboard() {
     setBusy(true);
     setDownloadError("");
     try {
-      const response = await fetch("/api/waitlist/referral", {
+      const response = await waitlistFetch("/api/waitlist/referral", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: "{}"
       });
       if (!response.ok) throw new Error();

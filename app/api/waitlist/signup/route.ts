@@ -1,40 +1,20 @@
-
-import { auth, currentUser } from "@clerk/nextjs/server";
+import { waitlistIdentity } from "@/lib/waitlistIdentity";
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 export async function POST(request: Request) {
   try {
-    const { userId } = await auth();
+    const identity = await waitlistIdentity(request);
+    const userId = identity?.userId;
 
-    if (!userId) {
+    if (!identity || !userId) {
       return NextResponse.json(
         { error: "Unauthorized" },
         { status: 401 }
       );
     }
 
-    const user = await currentUser();
-
-    const primaryEmail = user?.emailAddresses.find(
-      (address) =>
-        address.id === user.primaryEmailAddressId
-    );
-
-    if (
-      !primaryEmail ||
-      primaryEmail.verification?.status !== "verified"
-    ) {
-      return NextResponse.json(
-        { error: "Email verification required." },
-        { status: 403 }
-      );
-    }
-
-    const email = primaryEmail.emailAddress
-      .trim()
-      .toLowerCase();
-
+    const email = identity.email;
     const body = await request.json();
 
     const referralCode =
@@ -56,6 +36,7 @@ export async function POST(request: Request) {
       }
     );
 
+    if (error?.message.includes("Account identity conflict")) return NextResponse.json({error:"Account migration pending"},{status:409});
     if (error) {
       console.error("Waitlist registration error:", error.code);
 

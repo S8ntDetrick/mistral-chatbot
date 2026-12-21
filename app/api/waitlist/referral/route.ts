@@ -1,23 +1,13 @@
-import { auth } from "@clerk/nextjs/server";
+import { waitlistIdentity } from "@/lib/waitlistIdentity";
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  return referralResponse(false);
-}
-
-export async function POST(request: Request) {
-  if (request.headers.get("content-type") !== "application/json") {
-    return NextResponse.json({ error: "Expected JSON." }, { status: 415 });
-  }
-  return referralResponse(true);
-}
-
-async function referralResponse(download: boolean) {
+export async function GET(request: Request) {
   try {
-    const { userId } = await auth();
+    const identity = await waitlistIdentity(request);
+    const userId = identity?.userId;
 
     if (!userId) {
       return NextResponse.json(
@@ -77,36 +67,13 @@ async function referralResponse(download: boolean) {
     }
 
     const verifiedReferrals = count ?? 0;
-    let rewardUnlocked = false;
-    if (verifiedReferrals >= 5) {
-      const { data, error } = await supabaseAdmin
-        .from("waitlist_rewards")
-        .select("user_id")
-        .eq("user_id", user.id)
-        .eq("reward_type", "saints_and_icons")
-        .maybeSingle();
-      if (error) throw new Error("Reward lookup failed");
-      rewardUnlocked = !!data;
-    }
-    if (download) {
-      if (!rewardUnlocked) {
-        return NextResponse.json({ error: "Reward locked." }, { status: 403 });
-      }
-      const { data, error } = await supabaseAdmin.storage
-        .from("waitlist-rewards")
-        .createSignedUrl("saints-and-icons.pdf", 120, { download: true });
-      if (error || !data?.signedUrl) throw new Error("Signing failed");
-      return NextResponse.json({ url: data.signedUrl }, {
-        headers: { "Cache-Control": "private, no-store" },
-      });
-    }
 
     return NextResponse.json(
       {
         success: true,
         referralCode: user.referral_code,
         verifiedReferrals,
-        rewardUnlocked,
+        rewardUnlocked: verifiedReferrals >= 5,
         remainingReferrals: Math.max(
           0,
           5 - verifiedReferrals

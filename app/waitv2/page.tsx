@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useAuth, SignIn } from "@clerk/nextjs";
+import { browserAuth, useWaitlist, waitlistFetch, signOut } from "@/lib/waitlistClient";
 import {
   useState,
   useEffect,
@@ -12,7 +12,7 @@ import {
 const EBOOK_URL = "https://www.saintandicon.com/";
 
 export default function WaitlistPage() {
-  const { isLoaded, isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn } = useWaitlist();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -27,7 +27,7 @@ export default function WaitlistPage() {
         window.location.search
       ).get("ref");
 
-      const response = await fetch("/api/waitlist/signup", {
+      const response = await waitlistFetch("/api/waitlist/signup", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -35,9 +35,15 @@ export default function WaitlistPage() {
         body: JSON.stringify({ referralCode }),
       });
 
+      if (response.status === 409) {
+        setError("This email belongs to an earlier account. Your referrals are preserved while migration is pending.");
+        setLoading(false);
+        return;
+      }
       if (!response.ok) {
         throw new Error("Registration failed.");
       }
+
 
       window.location.replace("/referral");
     } catch {
@@ -52,11 +58,7 @@ export default function WaitlistPage() {
 
   useEffect(() => {
     if (isLoaded && isSignedIn) {
-      const timer = window.setTimeout(
-        () => void completeRegistration(),
-        0
-      );
-
+      const timer = window.setTimeout(() => void completeRegistration(), 0);
       return () => window.clearTimeout(timer);
     }
   }, [isLoaded, isSignedIn, completeRegistration]);
@@ -151,6 +153,7 @@ export default function WaitlistPage() {
                 </button>
               )}
 
+            {error && <button onClick={()=>void signOut()}>Sign out</button>}
             </div>
 
           ) : (
@@ -165,6 +168,8 @@ export default function WaitlistPage() {
               {error}
             </p>
           )}
+
+
 
         </div>
 
@@ -244,7 +249,6 @@ export default function WaitlistPage() {
               className="mx-auto mt-3 block w-fit text-sm font-semibold text-white underline underline-offset-4 hover:text-[#F59E0B] sm:mx-0"
             >
               Explore the Ebook <span aria-hidden="true">↗</span>
-
               <span className="sr-only">
                 (opens in a new tab)
               </span>
@@ -254,9 +258,7 @@ export default function WaitlistPage() {
 
             <button
               type="button"
-              onClick={() =>
-                document.getElementById("signup")?.scrollIntoView()
-              }
+              onClick={() => document.getElementById("signup")?.scrollIntoView()}
               className="mt-3 inline-block text-sm font-bold text-[#F59E0B] hover:underline"
             >
               Join the waitlist to get started
@@ -301,46 +303,57 @@ export default function WaitlistPage() {
     </main>
   );
 }
-
-// =========================
-// CLERK AUTHENTICATION
-// =========================
-
 function WaitlistAuth() {
-  const [returnUrl, setReturnUrl] = useState("");
-
-  useEffect(() => {
-    const url = new URL(window.location.href);
-
-    url.hash = "";
-
-    setReturnUrl(url.href);
-  }, []);
-
-  if (!returnUrl) {
-    return <p role="status">Loading...</p>;
+  const [email,setEmail]=useState("");
+  const [sent,setSent]=useState(false);
+  const [token,setToken]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [message,setMessage]=useState("");
+  const [seconds,setSeconds]=useState(0);
+  useEffect(()=>{
+    if(seconds<=0) return;
+    const timer=window.setTimeout(()=>setSeconds(seconds-1),1000);
+    return ()=>window.clearTimeout(timer);
+  },[seconds]);
+  async function submit(action:"send"|"verify") {
+    if(busy) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const auth=browserAuth();
+      if(action==="send"){
+        const {error}=await auth.signInWithOtp({email:email.trim(),options:{shouldCreateUser:true}});
+        if(error) throw error;
+        setSent(true);
+        setSeconds(60);
+        setToken("");
+        setMessage("Check your inbox for a new code.");
+      } else if(action==="verify"){
+        const {error}=await auth.verifyOtp({email:email.trim(),token:token.trim(),type:"email"});
+        if(error) throw error;
+      }
+    } catch(e) {
+      setMessage(e instanceof Error && "status" in e && e.status===429
+        ? "Too many attempts. Please wait before trying again."
+        : action==="verify" ? "Check the code or request a new one." : "Could not start sign-in. Please try again.");
+    } finally {setBusy(false);}
   }
-
-  return (
-    <div className="mt-8 flex justify-center text-left">
-
-      <SignIn
-        routing="hash"
-        withSignUp
-        forceRedirectUrl={returnUrl}
-        signUpForceRedirectUrl={returnUrl}
-        appearance={{
-          variables: {
-            colorPrimary: "#F59E0B",
-            colorPrimaryForeground: "#080808",
-            colorBackground: "#141414",
-            colorForeground: "#FFFFFF",
-            colorInputBackground: "#222222",
-            colorInputForeground: "#FFFFFF",
-          },
-        }}
-      />
-
-    </div>
-  );
+  const style="w-full rounded-xl border border-white/25 p-3 hover:bg-white/10 disabled:opacity-50";
+  return <form className="mx-auto mt-7 max-w-sm text-left" onSubmit={e=>{e.preventDefault();void submit(sent?"verify":"send");}}>
+    <fieldset disabled={busy} className="space-y-3">
+      {sent ? <>
+        <p className="break-words">Enter the six-digit code sent to {email}</p>
+        <input className={style} aria-label="Email code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} minLength={6} placeholder="6-digit code" required value={token} onChange={e=>setToken(e.target.value)} />
+      </> : <>
+        <label htmlFor="email">Email address</label>
+        <input className={style} id="email" type="email" autoComplete="email" placeholder="you@example.com" required value={email} onChange={e=>setEmail(e.target.value)} />
+      </>}
+      <button className="w-full rounded-xl bg-[#F59E0B] p-3 font-bold text-black">{busy?"Please wait…":sent?"Verify code":"Email me a code"}</button>
+      {sent ? <div className="flex justify-between">
+        <button type="button" onClick={()=>{setSeconds(0);setSent(false);setMessage("");setToken("");}}>Change email</button>
+        <button type="button" disabled={seconds>0} className="disabled:text-gray-400" onClick={()=>void submit("send")}>{seconds ? `Resend in ${seconds}s` : "Resend code"}</button>
+      </div> : null}
+      <p role="status">{message}</p>
+    </fieldset>
+  </form>;
 }
