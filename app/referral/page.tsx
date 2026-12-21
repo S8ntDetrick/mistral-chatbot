@@ -74,7 +74,7 @@ function ReferralDashboard() {
 
     async function loadReferralData() {
       try {
-        const response = await fetch(
+        const response = await waitlistFetch(
           "/api/waitlist/referral",
           {
             cache: "no-store",
