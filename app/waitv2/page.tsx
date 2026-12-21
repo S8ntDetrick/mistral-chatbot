@@ -327,7 +327,7 @@ function WaitlistAuth() {
         setSent(true);
         setSeconds(60);
         setToken("");
-        setMessage("Check your inbox for a new code.");
+        setMessage("");
       } else if(action==="verify"){
         const {error}=await auth.verifyOtp({email:email.trim(),token:token.trim(),type:"email"});
         if(error) throw error;
@@ -335,25 +335,27 @@ function WaitlistAuth() {
     } catch(e) {
       setMessage(e instanceof Error && "status" in e && e.status===429
         ? "Too many attempts. Please wait before trying again."
-        : action==="verify" ? "Check the code or request a new one." : "Could not start sign-in. Please try again.");
+        : action==="verify" ? "Check the code or request a new one." : "We couldn’t send your code. Please try again in a few minutes.");
     } finally {setBusy(false);}
   }
-  const style="w-full rounded-xl border border-white/25 p-3 hover:bg-white/10 disabled:opacity-50";
-  return <form className="mx-auto mt-7 max-w-sm text-left" onSubmit={e=>{e.preventDefault();void submit(sent?"verify":"send");}}>
+  const style="w-full rounded-xl border border-white/20 bg-white/5 px-4 py-3.5 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-50";
+  return <form className="mt-7 w-full text-left" onSubmit={e=>{e.preventDefault();void submit(sent?"verify":"send");}}>
     <fieldset disabled={busy} className="space-y-3">
       {sent ? <>
         <p className="break-words">Enter the six-digit code sent to {email}</p>
         <input className={style} aria-label="Email code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} minLength={6} placeholder="6-digit code" required value={token} onChange={e=>setToken(e.target.value)} />
       </> : <>
-        <label htmlFor="email">Email address</label>
-        <input className={style} id="email" type="email" autoComplete="email" placeholder="you@example.com" required value={email} onChange={e=>setEmail(e.target.value)} />
+        <label className="sr-only" htmlFor="email">Email address</label>
+        <input className={style} id="email" type="email" autoComplete="email" placeholder="Enter your email address" required value={email} onChange={e=>setEmail(e.target.value)} />
       </>}
-      <button className="w-full rounded-xl bg-[#F59E0B] p-3 font-bold text-black">{busy?"Please wait…":sent?"Verify code":"Email me a code"}</button>
+      <button className="w-full rounded-xl bg-[#F59E0B] py-3.5 font-semibold text-black hover:bg-amber-400 disabled:opacity-70">{busy?"Please wait…":sent?"Verify code":"Join the waitlist"}</button>
       {sent ? <div className="flex justify-between">
         <button type="button" onClick={()=>{setSeconds(0);setSent(false);setMessage("");setToken("");}}>Change email</button>
         <button type="button" disabled={seconds>0} className="disabled:text-gray-400" onClick={()=>void submit("send")}>{seconds ? `Resend in ${seconds}s` : "Resend code"}</button>
       </div> : null}
-      <p role="status">{message}</p>
+      <p role="status" className="text-center text-sm text-gray-300">
+        {message || (!sent && "We’ll email you a six-digit code to confirm your spot.")}
+      </p>
     </fieldset>
   </form>;
 }
