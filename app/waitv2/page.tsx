@@ -13,6 +13,7 @@ const EBOOK_URL = "https://www.saintandicon.com/";
 
 export default function WaitlistPage() {
   const { isLoaded, isSignedIn } = useWaitlist();
+  const [login,setLogin]=useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -23,6 +24,17 @@ export default function WaitlistPage() {
     setError("");
 
     try {
+      if (login) {
+        const account = await waitlistFetch("/api/waitlist/referral");
+        if (account.status === 404) {
+          setError("No waitlist spot was found. Sign out and choose Join the waitlist.");
+          setLoading(false);
+          return;
+        }
+        if (!account.ok) throw new Error("Account unavailable");
+        window.location.replace("/referral");
+        return;
+      }
       const referralCode = new URLSearchParams(
         window.location.search
       ).get("ref");
@@ -48,11 +60,11 @@ export default function WaitlistPage() {
       window.location.replace("/referral");
     } catch {
       setError(
-        "Unable to complete registration. Please try again."
+        login ? "Unable to open your dashboard. Please try again." : "Unable to complete registration. Please try again."
       );
       setLoading(false);
     }
-  }, []);
+  }, [login]);
 
   // Automatically register authenticated visitors.
 
@@ -157,7 +169,7 @@ export default function WaitlistPage() {
             </div>
 
           ) : (
-            <WaitlistAuth />
+            <WaitlistAuth login={login} toggle={()=>setLogin(!login)} />
           )}
 
           {error && (
@@ -303,7 +315,7 @@ export default function WaitlistPage() {
     </main>
   );
 }
-function WaitlistAuth() {
+function WaitlistAuth({login,toggle}:{login:boolean;toggle:()=>void}) {
   const [email,setEmail]=useState("");
   const [sent,setSent]=useState(false);
   const [token,setToken]=useState("");
@@ -322,7 +334,7 @@ function WaitlistAuth() {
     try {
       const auth=browserAuth();
       if(action==="send"){
-        const {error}=await auth.signInWithOtp({email:email.trim(),options:{shouldCreateUser:true}});
+        const {error}=await auth.signInWithOtp({email:email.trim(),options:{shouldCreateUser:!login}});
         if(error) throw error;
         setSent(true);
         setSeconds(60);
@@ -335,7 +347,7 @@ function WaitlistAuth() {
     } catch(e) {
       setMessage(e instanceof Error && "status" in e && e.status===429
         ? "Too many attempts. Please wait before trying again."
-        : action==="verify" ? "Check the code or request a new one." : "We couldn’t send your code. Please try again in a few minutes.");
+        : action==="verify" ? "Check the code or request a new one." : login ? "Check your email address and try again, or join the waitlist." : "We couldn’t send your code. Please try again in a few minutes.");
     } finally {setBusy(false);}
   }
   const style="w-full rounded-xl border border-white/20 bg-white/5 px-4 py-3.5 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-50";
@@ -348,14 +360,20 @@ function WaitlistAuth() {
         <label className="sr-only" htmlFor="email">Email address</label>
         <input className={style} id="email" type="email" autoComplete="email" placeholder="Enter your email address" required value={email} onChange={e=>setEmail(e.target.value)} />
       </>}
-      <button className="w-full rounded-xl bg-[#F59E0B] py-3.5 font-semibold text-black hover:bg-amber-400 disabled:opacity-70">{busy?"Please wait…":sent?"Verify code":"Join the waitlist"}</button>
+      <button className="w-full rounded-xl bg-[#F59E0B] py-3.5 font-semibold text-black hover:bg-amber-400 disabled:opacity-70">{busy?"Please wait…":sent?(login?"Sign in":"Verify code"):login?"Send sign-in code":"Join the waitlist"}</button>
       {sent ? <div className="flex justify-between">
         <button type="button" onClick={()=>{setSeconds(0);setSent(false);setMessage("");setToken("");}}>Change email</button>
         <button type="button" disabled={seconds>0} className="disabled:text-gray-400" onClick={()=>void submit("send")}>{seconds ? `Resend in ${seconds}s` : "Resend code"}</button>
       </div> : null}
       <p role="status" className="text-center text-sm text-gray-300">
-        {message || (!sent && "We’ll email you a six-digit code to confirm your spot.")}
+        {message || (!sent && (login?"We’ll send a six-digit code to the email you joined with.":"We’ll email you a six-digit code to confirm your spot."))}
       </p>
+      {!sent && <p className="text-center text-sm text-gray-300">
+        {login ? "New to S8NT? " : "Already on the waitlist? "}
+        <button type="button" className="font-semibold text-amber-400 hover:underline" onClick={()=>{setMessage("");toggle();}}>
+          {login ? "Join the waitlist" : "Sign in"}
+        </button>
+      </p>}
     </fieldset>
   </form>;
 }
