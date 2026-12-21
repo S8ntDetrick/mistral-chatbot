@@ -5,6 +5,14 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  return handleReferral(request, false);
+}
+
+export async function POST(request: Request) {
+  return handleReferral(request, true);
+}
+
+async function handleReferral(request: Request, download: boolean) {
   try {
     const identity = await waitlistIdentity(request);
     const userId = identity?.userId;
@@ -67,13 +75,39 @@ export async function GET(request: Request) {
     }
 
     const verifiedReferrals = count ?? 0;
+    let rewardUnlocked = false;
+    if (verifiedReferrals >= 5) {
+      const { data: reward, error } = await supabaseAdmin
+        .from("waitlist_rewards")
+        .select("id, unlocked_at")
+        .eq("user_id", user.id)
+        .eq("reward_type", "saints_and_icons")
+        .maybeSingle();
+      if (error) throw new Error("Reward lookup failed");
+      rewardUnlocked = Boolean(reward?.unlocked_at);
+    }
+
+    if (download) {
+      if (!rewardUnlocked) {
+        return NextResponse.json({ error: "Reward locked." }, { status: 403 });
+      }
+      const { data, error } = await supabaseAdmin.storage
+        .from("waitlist-rewards")
+        .createSignedUrl("saints-and-icons.pdf", 300, { download: "Saints-and-Icons.pdf" });
+      if (error || !data?.signedUrl) {
+        return NextResponse.json({ error: "Download unavailable." }, { status: 503 });
+      }
+      return NextResponse.json({ url: data.signedUrl }, {
+        headers: { "Cache-Control": "private, no-store" }
+      });
+    }
 
     return NextResponse.json(
       {
         success: true,
         referralCode: user.referral_code,
         verifiedReferrals,
-        rewardUnlocked: verifiedReferrals >= 5,
+        rewardUnlocked,
         remainingReferrals: Math.max(
           0,
           5 - verifiedReferrals
