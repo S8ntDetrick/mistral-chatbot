@@ -96,6 +96,14 @@ function Dashboard(){
           <a target="_blank" rel="noopener noreferrer" href={"https://twitter.com/intent/tweet?url="+url+"&text="+encodeURIComponent(invite)}>X</a>
         </div>
         <div className="score">Verified referrals <strong>{count}</strong></div>
+        <ol className="s8Slots" aria-label="Verified referrals toward the ebook">
+          {[1,2,3,4,5].map(n=>(
+            <li key={n} data-filled={count>=n}>
+              <span>{n}</span>
+              <span className="sr-only">{count>=n?" verified":" remaining"}</span>
+            </li>
+          ))}
+        </ol>
         <div className="track" role="progressbar" aria-label="Ebook progress" aria-valuenow={Math.min(5,count)} aria-valuemax={5}><div style={{width:Math.min(count*20,100)+"%"}}/></div>
         <p>{count<5?(5-count)+" more to unlock your ebook.":unlocked?"You’ve unlocked your ebook.":"Checking reward eligibility…"}</p>
       </section>
