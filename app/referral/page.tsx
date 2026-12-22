@@ -1,559 +1,117 @@
 "use client";
-
 import Image from "next/image";
-import Link from "next/link";
-import { useWaitlist, signOut, waitlistFetch } from "@/lib/waitlistClient";
-import { useEffect, useState } from "react";
+import {useState,useEffect} from "react";
+import {useWaitlist, signOut, waitlistFetch} from "@/lib/waitlistClient";
+import {Header,Footer,Preview} from "../_brand/site";
 
-const EBOOK_URL = "https://www.saintandicon.com/";
+type Stats={referralCode:string; verifiedReferrals:number; rewardUnlocked:boolean};
 
-export default function ReferralPage() {
-  const { userId } = useWaitlist();
-  return <ReferralDashboard key={userId ?? "guest"} />;
+export default function Referral(){
+  const {isLoaded,userId}=useWaitlist();
+  useEffect(()=>{
+    if(isLoaded && !userId) window.location.replace("/join?mode=signin");
+  },[isLoaded,userId]);
+  return <div className="s8"><Header>
+    {userId && <button onClick={()=>void signOut({redirectUrl:"/join?mode=signin"})}>Sign out</button>}
+  </Header>
+  {userId?<Dashboard key={userId}/>:<main role="status">Checking your account…</main>}
+  <Footer/></div>
 }
 
-function ReferralDashboard() {
-  const { isLoaded, isSignedIn, userId } = useWaitlist();
-  
-
-  const [copied, setCopied] = useState(false);
-
-  const [verifiedReferrals, setVerifiedReferrals] =
-    useState<number>(0);
-
-  const [referralLink, setReferralLink] =
-    useState<string>("");
-
-  const [referralLoading, setReferralLoading] =
-    useState(true);
-
-  const [referralError, setReferralError] =
-    useState("");
-
-  const [eligible, setEligible] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [downloadError, setDownloadError] = useState("");
-  async function downloadBook() {
-    setBusy(true);
-    setDownloadError("");
-    try {
-      const response = await waitlistFetch("/api/waitlist/referral", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: "{}"
-      });
-      if (!response.ok) throw new Error();
-      const { url } = await response.json();
-      if (!url || new URL(url).protocol !== "https:") throw new Error();
-      window.location.assign(url);
-    } catch {
-      setDownloadError("Download unavailable. Refresh the page and try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const rewardUnlocked = eligible &&
-    !referralLoading &&
-    !referralError &&
-    verifiedReferrals >= 5;
-
-  // Redirect unauthenticated users.
-
-  useEffect(() => {
-    if (isLoaded && !isSignedIn) {
-      window.location.replace("/waitv2");
-    }
-  }, [isLoaded, isSignedIn]);
-
-  // Retrieve authenticated referral information.
-
-  useEffect(() => {
-    if (!isLoaded || !isSignedIn || !userId) return;
-
-    const controller = new AbortController();
-
-
-    async function loadReferralData() {
-      try {
-        const response = await waitlistFetch(
-          "/api/waitlist/referral",
-          {
-            cache: "no-store",
-            signal: controller.signal,
-          }
-        );
-
-        if (controller.signal.aborted) return;
-
-        if (response.status === 404) {
-          window.location.replace("/waitv2");
-          return;
-        }
-
-        if (!response.ok) {
-          throw new Error(
-            "Unable to load referral information."
-          );
-        }
-
-        const data = await response.json();
-
-        if (controller.signal.aborted) return;
-
-        if (
-          typeof data.referralCode !== "string" ||
-          !/^[a-f0-9]{24}$/.test(data.referralCode) ||
-          !Number.isInteger(data.verifiedReferrals) ||
-          data.verifiedReferrals < 0
-        ) {
-          throw new Error("Invalid referral information.");
-        }
-
-        setEligible(data.rewardUnlocked === true);
-        setVerifiedReferrals(data.verifiedReferrals);
-
-        setReferralLink(
-          `https://s8nt.ai/waitv2?ref=${encodeURIComponent(
-            data.referralCode
-          )}`
-        );
-
-        setReferralError("");
-      } catch (error) {
-        if (controller.signal.aborted) return;
-
-        console.error(error);
-
-        setReferralError(
-          "Unable to load your referral information."
-        );
-      } finally {
-        if (!controller.signal.aborted) {
-          setReferralLoading(false);
-        }
+function Dashboard(){
+  const [data,setData]=useState<Stats|null>(null);
+  const [error,setError]=useState("");
+  const [notice,setNotice]=useState("");
+  const [retry,setRetry]=useState(0);
+  const [busy,setBusy]=useState(false);
+  const [canShare,setCanShare]=useState(false);
+  const [copied,setCopied]=useState(false);
+  useEffect(()=>{
+    setCanShare(typeof navigator.share==="function");
+    const ctrl=new AbortController();
+    let timer:number;
+    async function load(){
+      try{
+        const r=await waitlistFetch("/api/waitlist/referral",{signal:ctrl.signal});
+        if(ctrl.signal.aborted)return;
+        if(r.status===404){window.location.replace("/join");return;}
+        if(!r.ok)throw Error();
+        const d=await r.json();
+        if(typeof d.referralCode!=="string" || !/^[a-f0-9]{24}$/i.test(d.referralCode) ||
+          !Number.isInteger(d.verifiedReferrals)||d.verifiedReferrals<0)throw Error();
+        if(!ctrl.signal.aborted){setData(d);setError("");}
+      }catch{
+        if(!ctrl.signal.aborted)setError("We couldn’t refresh your referrals.");
+      }finally{
+        if(!ctrl.signal.aborted)timer=window.setTimeout(load,30000);
       }
     }
-
-    void loadReferralData();
-
-    const interval = window.setInterval(
-      loadReferralData,
-      30000
-    );
-
-    return () => {
-      controller.abort();
-      window.clearInterval(interval);
-    };
-  }, [isLoaded, isSignedIn, userId]);
-
-  // Copy personal referral link.
-
-  async function copyReferralLink() {
-    if (!referralLink || referralError) return;
-
-    try {
-      await navigator.clipboard.writeText(referralLink);
-
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopied(false);
-    }
+    void load();
+    return ()=>{ctrl.abort();window.clearTimeout(timer)};
+  },[retry]);
+  useEffect(()=>{
+    if(copied){const timer=setTimeout(()=>setCopied(false),2200);return ()=>clearTimeout(timer)}
+  },[copied]);
+  const count=data?.verifiedReferrals??0;
+  const unlocked=data?.rewardUnlocked===true && count>=5;
+  const link=data?"https://s8nt.ai/join?ref="+data.referralCode:"";
+  const url=encodeURIComponent(link);
+  const invite="Join me on the S8NT AI waitlist";
+  async function copy(){
+    try{await navigator.clipboard.writeText(link);setNotice("");setCopied(true)}
+    catch{setNotice("Select the link above to copy it manually.")}
   }
-
-  if (!isLoaded || !isSignedIn) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-[#080808] text-gray-400">
-        Loading...
-      </main>
-    );
+  async function share(){
+    try{await navigator.share({text:invite,url:link})}
+    catch(e){if(!(e instanceof Error && e.name==="AbortError"))setNotice("Use Copy link to share your invitation.")}
   }
-
-  return (
-    <main className="min-h-screen bg-[#080808] text-white">
-
-      {/* =========================
-          HEADER
-      ========================= */}
-
-      <header className="flex items-center justify-center gap-3 px-6 py-6">
-
-        <Image
-          src="/logo.png"
-          alt="S8NT AI"
-          width={40}
-          height={40}
-        />
-
-        <span className="text-sm font-bold tracking-[0.3em]">
-          S8NT AI
-        </span>
-
-      </header>
-
-      <div className="mx-auto max-w-3xl px-4 sm:px-8">
-
-        {/* =========================
-            COMPACT INTRODUCTION
-        ========================= */}
-
-        <section className="pb-5 text-center">
-
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-            A New Era of Faith-Based AI.
-          </h1>
-
-          <p className="mt-2 text-sm text-neutral-400">
-            Together, we&apos;re building a new era of
-            artificial intelligence.
-          </p>
-
-        </section>
-
-        {/* =========================
-            REFERRAL SECTION
-        ========================= */}
-
-        <section className="rounded-xl border border-white/10 bg-[#101010] px-4 py-2 sm:px-7">
-
-          {/* REFERRAL INTRODUCTION */}
-
-          <div className="text-center">
-
-            <h2 className="text-xl font-semibold tracking-tight">
-              Invite. Share. Unlock.
-            </h2>
-
-            <p className="mt-1 text-sm leading-5 text-neutral-400">
-              Invite five friends to join the S8NT AI waitlist
-              through your link. Once all five verify their email
-              addresses, you’ll unlock a free digital copy of{" "}
-              <em>Saints &amp; Icons</em>.
-            </p>
-
-            <a
-              href={EBOOK_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-[#F59E0B] underline-offset-4 hover:underline"
-            >
-              Explore the Ebook
-              <span aria-hidden="true">↗</span>
-              <span className="sr-only">
-                (opens in a new tab)
-              </span>
-            </a>
-
-          </div>
-
-          {/* PERSONAL REFERRAL LINK */}
-
-          <div className="mx-auto mt-1.5 max-w-xl">
-
-            <label
-              htmlFor="referral-link"
-              className="mb-1 block text-xs font-medium text-neutral-400"
-            >
-              Your personal referral link
-            </label>
-
-            <div className="flex gap-2">
-
-              <input
-                id="referral-link"
-                type="text"
-                readOnly
-                value={referralError ? "" : referralLink}
-                placeholder={
-                  referralLoading
-                    ? "Loading your referral link..."
-                    : "Referral link unavailable"
-                }
-                className="min-w-0 flex-1 rounded-lg border border-white/10 bg-[#080808] px-3 py-2.5 text-sm text-neutral-300 outline-none"
-              />
-
-              <button
-                type="button"
-                onClick={copyReferralLink}
-                disabled={
-                  referralLoading ||
-                  !referralLink ||
-                  !!referralError
-                }
-                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-white/15 bg-[#202020] px-4 text-sm font-semibold transition hover:bg-[#292929] disabled:cursor-not-allowed disabled:opacity-50"
-              >
-
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.7"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-
-                  <rect
-                    x="8"
-                    y="8"
-                    width="12"
-                    height="12"
-                    rx="2"
-                  />
-
-                  <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
-
-                </svg>
-
-                {copied ? "Copied" : "Copy"}
-
-              </button>
-
-            </div>
-
-            {/* REFERRAL ERROR MESSAGE */}
-
-            {referralError && (
-              <p
-                role="alert"
-                className="mt-2 text-xs text-red-400"
-              >
-                {referralError}
-              </p>
-            )}
-
-          </div>
-
-          {/* =========================
-              REFERRAL SQUARES AND EBOOK
-          ========================= */}
-
-          <div className="mx-auto mt-2 flex items-center justify-center gap-2 sm:gap-12">
-
-            {[1, 2, 3, 4, 5].map((number) => {
-
-              const completed =
-                !referralLoading &&
-                !referralError &&
-                verifiedReferrals >= number;
-
-              return (
-
-                <div
-                  key={number}
-                  aria-label={`Referral ${number} ${
-                    completed ? "completed" : "incomplete"
-                  }`}
-                  className={`flex aspect-square w-[clamp(28px,8vw,44px)] shrink-0 items-center justify-center rounded-lg border text-xl font-semibold transition-all duration-500 ${
-                    completed
-                      ? "border-[#F59E0B] bg-[#F59E0B] text-black shadow-[0_0_12px_rgba(245,158,11,0.12)]"
-                      : "border-white/20 bg-white/[0.02]"
-                  }`}
-                >
-
-                  {completed ? number : ""}
-
-                </div>
-
-              );
-
-            })}
-
-            {/* CLICKABLE EBOOK COVER */}
-
-            <a
-              href={rewardUnlocked ? "#download" : EBOOK_URL}
-              target={rewardUnlocked ? undefined : "_blank"}
-              rel="noopener noreferrer"
-              aria-label={rewardUnlocked ? "Go to ebook download" : "Explore Saints & Icons"}
-              className="relative ml-1 shrink-0 rounded-sm hover:ring-2 hover:ring-amber-500 focus-visible:outline-2 focus-visible:outline-amber-500 sm:ml-2"
-            >
-
-              <Image
-                src="/Saintsandiconscover.png"
-                alt="Saints and Icons ebook reward"
-                width={260}
-                height={380}
-                className={`h-auto w-18 rounded-sm object-contain transition-all duration-500 sm:w-[72px] ${
-                  rewardUnlocked
-                    ? "shadow-[0_0_20px_rgba(245,158,11,0.25)]"
-                    : "opacity-90"
-                }`}
-              />
-
-              {!rewardUnlocked && (
-
-                <div className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border border-white/15 bg-[#181818] text-neutral-400">
-
-                  <svg
-                    width="10"
-                    height="10"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                  >
-
-                    <rect
-                      x="5"
-                      y="11"
-                      width="14"
-                      height="10"
-                      rx="2"
-                    />
-
-                    <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-
-                  </svg>
-
-                </div>
-
-              )}
-
-            </a>
-
-          </div>
-
-          {/* =========================
-              REFERRAL STATUS
-          ========================= */}
-
-          <div
-            className="mt-1 text-center"
-            aria-live="polite"
-          >
-
-            <p className="text-xs font-semibold text-[#F59E0B]">
-
-              {referralLoading
-                ? "Loading referrals..."
-                : referralError
-                  ? "Referral count unavailable"
-                  : `${Math.min(verifiedReferrals, 5)} of 5 verified referrals`}
-
-              {!referralLoading && !referralError && (
-
-                <>
-
-                  <span className="mx-2 text-neutral-600">
-                    ·
-                  </span>
-
-                  <span className="font-normal text-neutral-400">
-                    {rewardUnlocked
-                      ? "Reward unlocked"
-                      : verifiedReferrals >= 5 ? "Reward pending" : `${5 - verifiedReferrals} remaining`}
-                  </span>
-
-                </>
-
-              )}
-
-            </p>
-
-            {rewardUnlocked && (
-
-              <div className="mt-4">
-                <button id="download" type="button" disabled={busy} onClick={downloadBook}
-                  className="rounded-full bg-orange-400 px-5 py-3 font-semibold text-black hover:bg-orange-300 disabled:opacity-60">
-                  {busy ? "Preparing PDF…" : "Download Saints & Icons (PDF)"}
-                </button>
-                {downloadError && <p role="alert">{downloadError}</p>}
-              </div>
-
-            )}
-
-          </div>
-
-        </section>
-
-                {/* =========================
-            S8NT AI PREVIEW
-        ========================= */}
-
-        <section className="py-8 text-center">
-
-          <h2 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-            Faith. Creativity. Intelligence.
-          </h2>
-
-          <p className="mx-auto mt-3 max-w-lg text-sm leading-6 text-neutral-400 sm:text-base">
-            Explore Scripture, generate images, create documents
-            and presentations, and achieve your goals with a
-            powerful AI grounded in biblical truth.
-          </p>
-
-          {/* PROMOTIONAL IMAGE */}
-
-          <div
-            tabIndex={0}
-            className="group relative mx-auto mt-6 w-full max-w-md cursor-pointer overflow-hidden rounded-2xl border border-white/10 shadow-2xl outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]"
-          >
-
-            <Image
-              src="/S8NT-Preview.png"
-              alt="S8NT AI mobile dashboard preview"
-              width={1122}
-              height={1402}
-              sizes="(max-width: 640px) 100vw, 448px"
-              className="block h-auto w-full object-contain"
-            />
-
-            {/* TRANSPARENT ORANGE OVERLAY */}
-
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#F59E0B]/20 transition-opacity duration-500 ease-in-out group-hover:opacity-0 group-active:opacity-0 group-focus-visible:opacity-0">
-
-              <span className="text-center text-2xl font-bold uppercase tracking-[0.18em] text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)] sm:text-3xl">
-                Coming Soon
-              </span>
-
-            </div>
-
-          </div>
-
-        </section>
-
-        {/* =========================
-            FOOTER
-        ========================= */}
-
-        <footer className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 py-5 text-xs text-neutral-500">
-
-          <span>
-            &copy; 2026 S8NT AI
-          </span>
-
-          <Link
-            href="/privacy"
-            className="transition hover:text-white"
-          >
-            Privacy Policy
-          </Link>
-
-          <Link
-            href="/tos"
-            className="transition hover:text-white"
-          >
-            Terms of Service
-          </Link>
-
-          <button
-            type="button"
-            onClick={() =>
-              void signOut({
-                redirectUrl: "/waitv2",
-              })
-            }
-            className="transition hover:text-white"
-          >
-            Sign Out
-          </button>
-
-        </footer>
-
-      </div>
-
-    </main>
-  );
+  async function download(){
+    setBusy(true);setNotice("");
+    try{
+      const r=await waitlistFetch("/api/waitlist/referral",{method:"POST"});
+      if(!r.ok)throw Error();
+      const {url}=await r.json();
+      if(new URL(url).protocol!=="https:")throw Error();
+      window.location.assign(url);
+    }catch{setNotice("Download unavailable. Refresh the page and try again.")}
+    finally{setBusy(false)}
+  }
+  return <main className="dashboard">
+    <div className="eyebrow">Early access</div>
+    <h1>You’re on the list.</h1>
+    <p className="lead">Welcome to the S8NT community. Each friend who joins through your link and verifies their email counts once.</p>
+    {error && <p role="alert">{error} <button onClick={()=>setRetry(retry+1)}>Try again</button></p>}
+    {!data && !error && <p role="status">Loading your invitation…</p>}
+    {data && <div className="panels">
+      <section className="panel">
+        <h2>Invite friends</h2>
+        <div className="copyRow">
+          <input aria-label="Your personal invitation link" readOnly value={link} onFocus={e=>e.currentTarget.select()}/>
+          <button className="gold" onClick={copy}>{copied?"✓ Copied":"Copy link"}</button>
+        </div>
+        <div className="networks">
+          {canShare && <button onClick={share}>Share ↗</button>}
+          <a target="_blank" rel="noopener noreferrer" href={"https://wa.me/?text="+encodeURIComponent(invite+" "+link)}>WhatsApp</a>
+          <a target="_blank" rel="noopener noreferrer" href={"https://www.facebook.com/sharer/sharer.php?u="+url}>Facebook</a>
+          <a target="_blank" rel="noopener noreferrer" href={"https://twitter.com/intent/tweet?url="+url+"&text="+encodeURIComponent(invite)}>X</a>
+        </div>
+        <div className="score">Verified referrals <strong>{count}</strong></div>
+        <div className="track" role="progressbar" aria-label="Ebook progress" aria-valuenow={Math.min(5,count)} aria-valuemax={5}><div style={{width:Math.min(count*20,100)+"%"}}/></div>
+        <p>{count<5?(5-count)+" more to unlock your ebook.":unlocked?"You’ve unlocked your ebook.":"Checking reward eligibility…"}</p>
+      </section>
+      <section className="panel book">
+        <Image src="/Saintsandiconscover.png" width={1086} height={1448} sizes="150px" alt="Saints and Icons book cover"/>
+        <div><div className="eyebrow">{unlocked?"Unlocked":"5 referrals"}</div>
+          <h2>Saints &amp; Icons</h2><p>Black History Across the Ages</p>
+          {unlocked?<button disabled={busy} className="gold" onClick={download}>{busy?"Preparing…":"Download ebook ↓"}</button>:<span className="locked">Ebook locked</span>}
+        </div>
+      </section>
+    </div>}
+    <p role="status">{notice}</p>
+    <section className="pair ruled">
+      <div><div className="eyebrow">Inside S8NT</div><h2>From Scripture to your next study session.</h2>
+      <p className="lead">Preview the tools we’re building to help you explore a passage, plan a lesson, and keep up with your reading.</p></div>
+      <Preview/>
+    </section>
+  </main>
 }
