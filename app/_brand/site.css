@@ -97,14 +97,20 @@
 .s8 .s8Reel>div{display:flex;gap:18px;padding-right:18px}
 .s8 .s8Reel img{width:clamp(240px,26vw,310px);height:auto;aspect-ratio:17/13;object-fit:cover;border-radius:18px}
 @keyframes s8Loop{to{transform:translateX(-50%)}}
-.s8 .s8Gallery button{position:absolute;right:12px;bottom:12px;display:grid;place-items:center;width:42px;height:42px;border:1px solid #ffffff45;background:#080808cb;border-radius:50%}
-.s8 .s8Gallery button:hover{background:#080808;border-color:var(--amber)}
 .s8 .s8Slots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(6px,1vw,12px);margin:14px 0;list-style:none;padding:0}
 .s8 .s8Slots li{display:grid;place-items:center;height:clamp(42px,5vw,58px);border-radius:10px;background:#191919;border:1px solid #404040;color:#c2c2c2;font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;transition:background-color .25s,border-color .25s,color .25s}
 .s8 .s8Slots li[data-filled="true"]{background:#ff9d16;color:#000;border-color:#ff9d16}
 @media(prefers-reduced-motion:reduce){
   .s8 .s8Window{overflow-x:auto;mask-image:none}
   .s8 .s8Reel{animation:none}
-  .s8 .s8Reel>div+div,.s8 .s8Gallery button{display:none}
+  .s8 .s8Reel>div+div{display:none}
   .s8 .s8Slots li{transition:none}
 }
+.s8 .s8Gallery:focus .s8Reel{animation-play-state:paused}
+@media(hover:hover){.s8 .s8Gallery:hover .s8Reel{animation-play-state:paused}}
+.s8 .hero h1{font-size:clamp(44px,5.9vw,68px)}
+.s8 .capture{text-align:center;padding:clamp(48px,7vw,84px) 0}
+.s8 .capture .lead{margin:18px auto 26px}
+.s8 .capture .entry{margin-inline:auto}
+.s8 .capture .actions{justify-content:center}
+@media(max-width:760px){.s8 .hero h1{font-size:clamp(36px,10vw,52px)}}
