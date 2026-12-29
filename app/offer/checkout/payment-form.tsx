@@ -36,7 +36,7 @@ export default function PaymentForm() {
       <EmbeddedCheckout/>
     </EmbeddedCheckoutProvider> : <>
       <label><input type="checkbox" checked={accepted} onChange={event=>setAccepted(event.target.checked)}/>
-        <span>I agree to pay $90 today and every year until canceled. Access begins at launch. I accept the <Link href="/tos" target="_blank">Terms of Service</Link> and <Link href="/privacy" target="_blank">Privacy Policy</Link>.</span>
+        <span>$90 today, then $90 billed annually. Cancel at any time. Access begins at launch. Check this box to accept the billing terms, <Link href="/tos" target="_blank">Terms &amp; Conditions</Link>, and <Link href="/privacy" target="_blank">Privacy Policy</Link>.</span>
       </label>
       <button className="gold" type="button" disabled={!accepted||pending} onClick={()=>void begin()}>{pending?"Opening checkout…":"Buy now"}</button>
       {error&&<p role="alert" className="payError">{error}</p>}
