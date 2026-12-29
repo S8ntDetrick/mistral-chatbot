@@ -8,7 +8,10 @@ import {
 
 
 
-export function Signup({inline=false}:{inline?:boolean}){
+export function Signup({inline=false,campaign="join"}:{inline?:boolean;campaign?:"join"|"start"}){
+  const start=campaign==="start";
+  const welcome=start?"/start/welcome":"/welcome";
+  const signInPath=start?"/start?mode=signin":"/join";
   const [started,setStarted]=useState(false);
   const { isLoaded, isSignedIn } = useWaitlist();
   const [login,setLogin]=useState<boolean|null>(null);
@@ -28,19 +31,21 @@ export function Signup({inline=false}:{inline?:boolean}){
 
     try {
       if (login) {
-        const account = await waitlistFetch("/api/waitlist/reward");
+        const account = await waitlistFetch("/api/waitlist/share",{},signInPath);
         if (account.status === 404) {
           setError("No waitlist spot was found. Sign out and choose Join the waitlist.");
           setLoading(false);
           return;
         }
         if (!account.ok) throw new Error("Account unavailable");
-        window.location.replace("/welcome");
+        window.location.replace(welcome);
         return;
       }
       const response = await waitlistFetch("/api/waitlist/signup", {
         method: "POST",
-      });
+        headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({referralCode:new URLSearchParams(window.location.search).get("ref")}),
+      },signInPath);
 
       if (response.status === 409) {
         setError("This email belongs to an earlier account. Your waitlist spot is preserved while migration is pending.");
@@ -52,14 +57,14 @@ export function Signup({inline=false}:{inline?:boolean}){
       }
 
 
-      window.location.replace("/welcome");
+      window.location.replace(welcome);
     } catch {
       setError(
-        login ? "Unable to open your ebook. Please try again." : "Unable to complete registration. Please try again."
+        login ? (start?"Unable to open your account. Please try again.":"Unable to open your ebook. Please try again.") : "Unable to complete registration. Please try again."
       );
       setLoading(false);
     }
-  }, [login]);
+  }, [login, start, welcome, signInPath]);
 
   // Automatically register authenticated visitors.
 
@@ -71,20 +76,20 @@ export function Signup({inline=false}:{inline?:boolean}){
   }, [inline, started, login, isLoaded, isSignedIn, completeRegistration]);
 
   if(inline && isSignedIn && !started){
-    return <a className="gold" href="/welcome">Get your free ebook ↗</a>;
+    return <a className="gold" href={welcome}>Get your free ebook ↗</a>;
   }
   return <div className="entry">
         {!inline && <>
-        <div className="eyebrow">{login?"Member sign in":"Early access"}</div>
-        <h1>{login?"Welcome back.":<>A new era of <em>faith-based AI.</em></>}</h1>
-        <p className="lead">{login?"Sign in to access your free ebook and waitlist account.":"Study Scripture, explore history, and create images and documents with a Christian AI assistant. Join free and receive a complimentary ebook."}</p></>}
+        <div className="eyebrow">{login?"Member sign in":start?"The road to 100,000":"Early access"}</div>
+        <h1>{login?"Welcome back.":start?<>Together, we build <em>something greater.</em></>:<>A new era of <em>faith-based AI.</em></>}</h1>
+        <p className="lead">{login?(start?"Sign in to your waitlist account.":"Sign in to access your free ebook and waitlist account."):start?"Help bring a Christian AI assistant to life. Be part of our goal of 100,000 verified supporters. Join the free waitlist and together, we can make this vision a reality.":"Study Scripture, explore history, and create images and documents with a Christian AI assistant. Join free and receive a complimentary ebook."}</p></>}
         {login===null || !isLoaded ? <p role="status">Loading…</p> : isSignedIn ?
           <div className="actions">{error ? <>
             <p role="alert">{error}</p>
             <button onClick={completeRegistration} disabled={loading}>Try again</button>
-            <button onClick={()=>void signOut({redirectUrl:"/join"})}>Sign out</button>
-          </> : <p role="status">Opening your ebook…</p>}</div>
-          : <WaitlistAuth onVerified={()=>setStarted(true)} login={login} toggle={()=>{
+            <button onClick={()=>void signOut({redirectUrl:signInPath})}>Sign out</button>
+          </> : <p role="status">{start?"Opening your account…":"Opening your ebook…"}</p>}</div>
+          : <WaitlistAuth start={start} onVerified={()=>setStarted(true)} login={login} toggle={()=>{
             if(inline){setLogin(!login);return;}
             const url=new URL(window.location.href);
             if(login) url.searchParams.delete("mode");
@@ -92,10 +97,11 @@ export function Signup({inline=false}:{inline?:boolean}){
             window.history.replaceState(window.history.state,"",url);
             setLogin(!login);
           }}/>}
-        {!inline && !login && <p className="incentive">Verify your email to receive your free <i>Saints &amp; Icons</i> ebook immediately. No purchase required.</p>}
+        {!inline && !login && start && <p className="incentive">S8NT is coming soon. Verify your email to join the waitlist and receive launch updates. No payment required.</p>}
+        {!inline && !login && !start && <p className="incentive">Verify your email to receive your free <i>Saints &amp; Icons</i> ebook immediately. No purchase required.</p>}
       </div>;
 }
-function WaitlistAuth({login,toggle,onVerified}:{login:boolean;toggle:()=>void;onVerified:()=>void}) {
+function WaitlistAuth({login,toggle,onVerified,start}:{login:boolean;toggle:()=>void;onVerified:()=>void;start:boolean}) {
   const [email,setEmail]=useState("");
   const [sent,setSent]=useState(false);
   const [token,setToken]=useState("");
@@ -141,7 +147,7 @@ function WaitlistAuth({login,toggle,onVerified}:{login:boolean;toggle:()=>void;o
         <label className="sr-only" htmlFor="email">Email address</label>
         <input className={style} id="email" type="email" autoComplete="email" placeholder="Enter your email address" required value={email} onChange={e=>setEmail(e.target.value)} />
       </>}
-      <button className="w-full rounded-xl bg-[#F59E0B] py-3.5 font-semibold text-black hover:bg-amber-400 disabled:opacity-70">{busy?"Please wait…":sent?(login?"Sign in":"Verify code"):login?"Send sign-in code":"Join the waitlist"}</button>
+      <button className="w-full rounded-xl bg-[#F59E0B] py-3.5 font-semibold text-black hover:bg-amber-400 disabled:opacity-70">{busy?"Please wait…":sent?(login?"Sign in":"Verify code"):login?"Send sign-in code":start?"Start together":"Join the waitlist"}</button>
       {sent ? <div className="flex justify-between">
         <button type="button" onClick={()=>{setSeconds(0);setSent(false);setMessage("");setToken("");}}>Change email</button>
         <button type="button" disabled={seconds>0} className="disabled:text-gray-400" onClick={()=>void submit("send")}>{seconds ? `Resend in ${seconds}s` : "Resend code"}</button>
