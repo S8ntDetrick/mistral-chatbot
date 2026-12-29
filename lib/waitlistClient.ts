@@ -19,14 +19,14 @@ export function useWaitlist() {
   },[]);
   return {userId,isLoaded:userId!==undefined,isSignedIn:!!userId};
 }
-export async function waitlistFetch(path:string, options:RequestInit={}) {
-  if (!["/api/waitlist/signup","/api/waitlist/reward"].includes(path)) throw Error("Invalid path");
+export async function waitlistFetch(path:string, options:RequestInit={},redirectUrl?:string) {
+  if (!["/api/waitlist/signup","/api/waitlist/reward","/api/waitlist/share"].includes(path)) throw Error("Invalid path");
   const {data:{session}}=await browserAuth().getSession();
   if(!session) throw Error("Sign in again");
   const headers=new Headers(options.headers);
   headers.set("Authorization","Bearer "+session.access_token);
   const res=await fetch(path,{...options,headers,redirect:"error",cache:"no-store"});
-  if(res.status===401) await signOut();
+  if(res.status===401) await signOut(redirectUrl?{redirectUrl}:undefined);
   return res;
 }
 export async function signOut({redirectUrl="/waitv2"}={}) {

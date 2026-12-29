@@ -2,6 +2,7 @@
 import Image from "next/image";
 import { useState, useEffect } from "react";
 import { useWaitlist, signOut, waitlistFetch } from "@/lib/waitlistClient";
+import { SharePanel } from "../_brand/campaign";
 import { Header, Footer, Preview } from "../_brand/site";
 
 export default function Welcome() {
@@ -81,6 +82,7 @@ function WelcomeContent() {
         {notice && <p role="alert">{notice}</p>}
       </div>
     </section>
+    <SharePanel campaign="join"/>
     <section className="pair ruled">
       <div><div className="eyebrow">Inside S8NT</div><h2>From Scripture to your next study session.</h2>
         <p className="lead">Preview the tools we’re building to help you explore a passage, plan a lesson, and keep up with your reading.</p></div>
