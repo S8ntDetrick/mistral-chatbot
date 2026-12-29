@@ -31,13 +31,13 @@ function ArtworkLoop(){
 
 export default function Home(){
   const [active,setActive]=useState<number|null>(0);
-  return <div className="s8"><Header><JoinLink login/><JoinLink/></Header>
+  return <div className="s8"><Header><JoinLink campaign="start" login/><JoinLink campaign="start"/></Header>
     <main>
       <section className="pair hero">
         <div><div className="eyebrow">AI You Can Trust</div>
           <h1>Artificial Intelligence. <em>Biblical Foundation.</em></h1>
           <p className="lead">S8NT is a Christian AI assistant for studying Scripture, exploring history, and creating resources you can share with your community.</p>
-          <div className="actions"><JoinLink/><a href="#tools">Explore the tools ↓</a></div>
+          <div className="actions"><JoinLink campaign="start"/><a href="#tools">Explore the tools ↓</a></div>
         </div>
         <Image className="heroArt" priority src="/s8nt-promo-02.png" width={1254} height={1254} sizes="(max-width: 760px) 95vw, 540px" alt="A hiker overlooking mountains at sunset. Real history. Real truths. Real empowerment."/>
       </section>
@@ -45,7 +45,7 @@ export default function Home(){
         <div className="eyebrow">Why S8NT</div>
         <h2>Faith belongs in the conversation.</h2>
         <p className="lead">We’re building S8NT for people who want to bring a biblical perspective to everyday questions and explore the histories and cultures behind the stories they read.</p>
-        <JoinLink/>
+        <JoinLink campaign="start"/>
       </section>
       <section className="pair ruled" id="tools">
         <Preview/>
@@ -62,8 +62,8 @@ export default function Home(){
       </section>
       <section className="capture ruled">
         <h2>Be among the first.</h2>
-        <p className="lead">Join the S8NT waitlist for early access. It’s free to join, and you’ll receive a complimentary Saints &amp; Icons ebook after verifying your email.</p>
-        <Signup inline/>
+        <p className="lead">Join the S8NT waitlist for early access. Together, we’re building a community of 100,000 verified supporters. It’s free to join.</p>
+        <Signup inline campaign="start"/>
       </section>
       <ArtworkLoop/>
     </main><Footer/></div>
