@@ -15,24 +15,11 @@ export async function POST(request: Request) {
     }
 
     const email = identity.email;
-    const body = await request.json();
-
-    const referralCode =
-      typeof body.referralCode === "string"
-        ? body.referralCode.trim().toLowerCase()
-        : null;
-
-    const validReferralCode =
-      referralCode && /^[a-f0-9]{24}$/.test(referralCode)
-        ? referralCode
-        : null;
-
     const { error } = await supabaseAdmin.rpc(
       "register_verified_waitlist_user",
       {
         p_email: email,
         p_clerk_user_id: userId,
-        p_referral_code: validReferralCode,
       }
     );
 
@@ -48,7 +35,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       success: true,
-      redirect: "/referral",
+      redirect: "/welcome",
     });
   } catch {
     return NextResponse.json(

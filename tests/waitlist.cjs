@@ -1,0 +1,112 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
+const ts = require("typescript");
+const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
+
+const identity = { id: "account", email: "Owner@example.invalid", email_confirmed_at: "2026-12-28" };
+let authUser, user, reward, registerError, storageError, signed = 0, calls = [];
+const db = {
+  auth: { getUser(token) {
+    assert.equal(token, "session");
+    return { data: { user: authUser }, error: null };
+  }},
+  from(table) {
+    const filters = {};
+    return {
+      select() { return this; },
+      eq(k, v) { filters[k] = v; return this; },
+      maybeSingle() {
+        if (table === "waitlist_users") {
+          assert.deepEqual(filters, { clerk_user_id: "supabase:account" });
+          return { data: user };
+        }
+        // The test fails if the reward route tries to access a referral table.
+        assert.equal(table, "waitlist_rewards");
+        assert.deepEqual(filters, { user_id: "owner", reward_type: "saints_and_icons" });
+        return { data: reward };
+      }
+    };
+  },
+  rpc(name, args) {
+    calls.push([name, args]);
+    return { error: registerError };
+  },
+  storage: { from(bucket) {
+    assert.equal(bucket, "waitlist-rewards");
+    return { createSignedUrl(path, ttl, options) {
+      assert.deepEqual([path, ttl, options], ["saints-and-icons.pdf", 300, { download: "Saints-and-Icons.pdf" }]);
+      signed++;
+      return storageError ? { error: storageError } : { data: { signedUrl: "https://example.invalid/book" } };
+    }};
+  }}
+};
+function load(path, modules) {
+  const source = readFileSync(path, "utf8");
+  const { outputText, diagnostics } = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    reportDiagnostics: true
+  });
+  assert.equal(diagnostics.some(d => d.category === ts.DiagnosticCategory.Error), false);
+  const exports = {};
+  new Function("exports", "require", outputText)(exports, key => {
+    assert.ok(key in modules, "Unexpected dependency: " + key);
+    return modules[key];
+  });
+  return exports;
+}
+async function run() {
+  const modules = { "next/server": { NextResponse: Response }, "@/lib/supabaseAdmin": { supabaseAdmin: db } };
+  modules["@/lib/waitlistIdentity"] = load("lib/waitlistIdentity.ts", modules);
+  const signup = load("app/api/waitlist/signup/route.ts", modules);
+  const book = load("app/api/waitlist/reward/route.ts", modules);
+  const req = (method = "POST", token = true) => new Request("https://example.invalid", {
+    method, headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer session" } : {}) },
+    ...(method === "POST" ? { body: JSON.stringify({ userId: "fake", email: "fake", referralCode: "a".repeat(24) }) } : {})
+  });
+
+  for (const endpoint of [signup.POST, book.GET, book.POST]) {
+    assert.equal((await endpoint(req("POST", false))).status, 401);
+    authUser = { ...identity, email_confirmed_at: null };
+    assert.equal((await endpoint(req())).status, 401);
+    authUser = { ...identity, is_anonymous: true };
+    assert.equal((await endpoint(req())).status, 401);
+    authUser = identity;
+    assert.equal((await endpoint(req("POST", false))).status, 401);
+  }
+
+  const registered = await signup.POST(req());
+  assert.equal(registered.status, 200);
+  assert.deepEqual(await registered.json(), { success: true, redirect: "/welcome" });
+  assert.deepEqual(calls, [["register_verified_waitlist_user", { p_email: "owner@example.invalid", p_clerk_user_id: "supabase:account" }]]);
+  const emptyBody = await signup.POST(new Request("https://example.invalid", { method: "POST", headers: { Authorization: "Bearer session" } }));
+  assert.equal(emptyBody.status, 200);
+  assert.deepEqual(calls[1], calls[0]);
+  registerError = { message: "Account identity conflict" };
+  assert.equal((await signup.POST(req())).status, 409);
+  registerError = null;
+
+  user = null;
+  assert.equal((await book.GET(req("GET"))).status, 404);
+  assert.equal((await book.POST(req())).status, 404);
+  user = { id: "owner", email_verified_at: null };
+  assert.equal((await book.POST(req())).status, 404);
+  user = { id: "owner", email_verified_at: "2026-12-28" };
+  reward = null;
+  assert.equal((await (await book.GET(req("GET"))).json()).rewardUnlocked, false);
+  assert.equal((await book.POST(req())).status, 403);
+  assert.equal(signed, 0);
+
+  reward = { id: "reward", unlocked_at: "2026-12-28" };
+  const status = await book.GET(req("GET"));
+  assert.deepEqual(await status.json(), { success: true, rewardUnlocked: true });
+  assert.equal(status.headers.get("cache-control"), "private, no-store");
+  const download = await book.POST(req());
+  assert.equal(download.status, 200);
+  assert.deepEqual(await download.json(), { url: "https://example.invalid/book" });
+  assert.equal(download.headers.get("cache-control"), "private, no-store");
+  assert.equal(signed, 1);
+  storageError = { message: "unavailable" };
+  assert.equal((await book.POST(req())).status, 503);
+  console.log("Waitlist signup and ebook reward tests passed.");
+}
+run().catch(error => { console.error(error); process.exitCode = 1; });

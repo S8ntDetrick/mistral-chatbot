@@ -62,7 +62,7 @@ export default function Home(){
       </section>
       <section className="capture ruled">
         <h2>Be among the first.</h2>
-        <p className="lead">Join the S8NT waitlist for early access. It’s free to join, and no credit card is required.</p>
+        <p className="lead">Join the S8NT waitlist for early access. It’s free to join, and you’ll receive a complimentary Saints &amp; Icons ebook after verifying your email.</p>
         <Signup inline/>
       </section>
       <ArtworkLoop/>
