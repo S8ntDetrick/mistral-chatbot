@@ -14,8 +14,8 @@ export function Footer() {
   return <footer><span>© S8NT AI</span><Link href="/privacy">Privacy</Link><Link href="/tos">Terms</Link></footer>
 }
 
-export function JoinLink({login=false}:{login?:boolean}) {
-  return <Link className={login?"textLink":"gold"} href={login?"/join?mode=signin":"/join"}>
+export function JoinLink({login=false,campaign="join"}:{login?:boolean;campaign?:"join"|"start"}) {
+  return <Link className={login?"textLink":"gold"} href={`/${campaign}${login?"?mode=signin":""}`}>
     {login?"Sign in":<>Join the waitlist <span aria-hidden>↗</span></>}
   </Link>
 }
