@@ -15,11 +15,14 @@ export async function POST(request: Request) {
     }
 
     const email = identity.email;
+    const body = await request.json().catch(()=>null);
+    const referralCode = typeof body?.referralCode === "string" && /^[a-f0-9]{24}$/i.test(body.referralCode) ? body.referralCode.toLowerCase() : null;
     const { error } = await supabaseAdmin.rpc(
       "register_verified_waitlist_user",
       {
         p_email: email,
         p_clerk_user_id: userId,
+        ...(referralCode ? {p_referral_code:referralCode} : {}),
       }
     );
 
