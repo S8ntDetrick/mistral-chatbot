@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import { browserAuth, useWaitlist, waitlistFetch, signOut } from "@/lib/waitlistClient";
 import {
   useState,
@@ -100,7 +101,14 @@ export function Signup({inline=false,campaign="join"}:{inline?:boolean;campaign?
             setLogin(!login);
           }}/>}
         {!inline && !login && start && <p className="incentive">S8NT is coming soon. Verify your email to join the waitlist and receive launch updates. No payment required.</p>}
-        {!inline && !login && !start && <p className="incentive">Verify your email to receive your free <i>Saints &amp; Icons</i> ebook immediately. No purchase required.</p>}
+        {!inline && !login && !start && (
+          <p className="incentive" style={{display:"flex", alignItems:"center", gap:16, textAlign:"left"}}>
+            <Image src="/Saintsandiconscover.png" alt="Saints & Icons book cover"
+              width={1086} height={1448} sizes="84px"
+              style={{width:"clamp(60px, 20vw, 84px)", height:"auto", flexShrink:0, boxShadow:"0 3px 10px #0002"}}/>
+            <span>Verify your email to receive your free <i>Saints &amp; Icons</i> ebook immediately. No purchase required.</span>
+          </p>
+        )}
       </div>;
 }
 function WaitlistAuth({login,toggle,onVerified,start}:{login:boolean;toggle:()=>void;onVerified:()=>void;start:boolean}) {
