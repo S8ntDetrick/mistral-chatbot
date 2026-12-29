@@ -1,6 +1,7 @@
 "use client";
-import {useEffect} from "react";
-import {useWaitlist,signOut} from "@/lib/waitlistClient";
+import Link from "next/link";
+import {useEffect,useState} from "react";
+import {useWaitlist,signOut,waitlistFetch} from "@/lib/waitlistClient";
 import {Header,Footer,Preview} from "../../_brand/site";
 import {ProgressTracker,SharePanel} from "../../_brand/campaign";
 
@@ -10,6 +11,7 @@ export default function StartWelcome(){
     if(isLoaded&&!userId)window.location.replace("/start?mode=signin");
   },[isLoaded,userId]);
   return <div className="s8"><Header>
+    {userId&&<EbookNavigation key={userId}/>}
     {userId&&<button onClick={()=>void signOut({redirectUrl:"/start?mode=signin"})}>Sign out</button>}
   </Header>
   {userId?<main key={userId} className="dashboard s8StartDashboard">
@@ -24,4 +26,20 @@ export default function StartWelcome(){
     </section>
   </main>:<main role="status">Checking your account…</main>}
   <Footer/></div>;
+}
+
+function EbookNavigation(){
+ const [seen,setSeen]=useState(false);
+ useEffect(()=>{
+  const ctrl=new AbortController();
+  async function load(){
+   try{
+    const res=await waitlistFetch("/api/waitlist/account",{signal:ctrl.signal},"/start?mode=signin");
+    if(res.ok){const data=await res.json();if(!ctrl.signal.aborted)setSeen(data.ebookSeen===true);}
+   }catch{}
+  }
+  void load();
+  return()=>ctrl.abort();
+ },[]);
+ return seen?<Link href="/welcome">My Ebook</Link>:null;
 }
