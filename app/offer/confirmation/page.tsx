@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Header, Footer } from "../../_brand/site";
 import { annualStripe, stripeIsLive } from "@/lib/annualBilling";
-import { isAnnualOffer, syncAnnualSubscription } from "@/lib/annualSubscription";
+import { isPresale } from "@/lib/annualPresales";
 import "../offer.css";
 
 export const dynamic="force-dynamic";
@@ -15,13 +15,9 @@ export default async function Confirmation({searchParams}:{searchParams:Promise<
     try {
       const stripe=annualStripe();
       const session=await stripe.checkout.sessions.retrieve(session_id);
-      if(isAnnualOffer(session.metadata) && session.mode==="subscription" && session.livemode===stripeIsLive()){
-        if(session.status==="complete"&&session.payment_status==="paid"&&typeof session.subscription==="string"){
-          // The signed webhook is the primary fulfillment path. This idempotent
-          // sync also helps if the visitor returns before the webhook finishes.
-          await syncAnnualSubscription(stripe,session.subscription);
-          state="confirmed";
-        } else if(session.status==="complete") state="pending";
+      if(isPresale(session.metadata) && session.mode==="payment" && session.livemode===stripeIsLive()){
+        if(session.status==="complete"&&session.payment_status==="paid") state="confirmed";
+        else if(session.status==="complete") state="pending";
       }
     } catch { state="pending"; }
   }
@@ -29,8 +25,8 @@ export default async function Confirmation({searchParams}:{searchParams:Promise<
     {state==="confirmed"?<>
       <div className="eyebrow">Subscription confirmed</div>
       <h1>Welcome to S8NT.</h1>
-      <p className="lead">Your annual subscription is confirmed. Access begins when S8NT launches. Keep the email address you used at checkout to manage your subscription and access the platform.</p>
-      <p className="offerFinePrint">$90 per year, automatically renewed from purchase unless canceled.</p>
+      <p className="lead">Your $90 presale payment is confirmed. One year of Pro access begins when S8NT launches. Keep the email address you used at checkout to manage your subscription and access the platform.</p>
+      <p className="offerFinePrint">Your first $90 renewal is one year after launch, then annually unless canceled.</p>
       <Link className="gold" href="/offer/manage">Manage subscription</Link>
     </>:state==="pending"?<>
       <h1>We’re confirming your payment.</h1>

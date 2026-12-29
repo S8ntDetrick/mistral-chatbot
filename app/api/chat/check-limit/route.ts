@@ -1,22 +1,16 @@
-import { auth } from "@clerk/nextjs/server";
+import { platformIdentity } from "@/lib/platformIdentity";
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
-export async function POST() {
-  const { userId } = await auth();
+export async function POST(req: Request) {
+  const identity = await platformIdentity(req);
+  const userId = identity?.userId;
 
   if (!userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // Get subscription
-  const { data: sub } = await supabaseAdmin
-    .from("subscriptions")
-    .select("tier")
-    .eq("clerk_user_id", userId)
-    .single();
-
-  const tier = sub?.tier || "free";
+  const tier = identity!.tier;
 
   // Set limits
   let limit = 12;
@@ -31,7 +25,7 @@ export async function POST() {
     .single();
 
   let used = usage?.daily_questions_used || 0;
-  let lastReset = usage?.last_reset_date;
+  const lastReset = usage?.last_reset_date;
 
   const today = new Date().toISOString().slice(0, 10);
 

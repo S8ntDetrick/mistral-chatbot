@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createHmac } from "node:crypto";
-import { annualStripe, annualPrice, annualCheckoutEnabled, publishableKey, annualOrigin, annualPortalConfiguration } from "@/lib/annualBilling";
+import { annualStripe, annualPrice, stripeIsLive, annualCheckoutEnabled, publishableKey, annualOrigin, annualPortalConfiguration } from "@/lib/annualBilling";
 import { ANNUAL_OFFER } from "@/lib/annualOffer";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import type Stripe from "stripe";
@@ -24,23 +24,28 @@ export async function POST(request: Request) {
     const {data:permitted,error}=await supabaseAdmin.rpc("claim_annual_checkout_attempt",{p_attempt_id:data.attemptId,p_ip_key:ipKey});
     if(error) return respond({error:"Checkout unavailable."},503);
     if(!permitted) return respond({error:"Too many attempts. Please wait and try again."},429);
+    const {data:launch,error:launchError}=await supabaseAdmin.from("annual_presale_launch")
+      .select("launch_at").eq("livemode",stripeIsLive()).maybeSingle();
+    if(launchError)return respond({error:"Checkout unavailable."},503);
+    if(launch&&Date.parse(launch.launch_at)<=Date.now())return respond({error:"The presale has ended."},410);
     // Ensure buyers can cancel renewals before offering a payment session.
     await annualPortalConfiguration(stripe);
-    const price=await annualPrice(stripe);
+    await annualPrice(stripe); // validate/create the locked future recurring price
     const key=publishableKey();
     const confirmation=origin+"/offer/confirmation?session_id={CHECKOUT_SESSION_ID}";
-    const metadata={offer:ANNUAL_OFFER.id,terms_version:"annual_from_purchase_v1"};
+    const metadata={offer:ANNUAL_OFFER.id,terms_version:"annual_from_launch_v2"};
     const params:Stripe.Checkout.SessionCreateParams={
-      mode:"subscription",
-      payment_method_types:["card"],
-      line_items:[{price,quantity:1}],
+      mode:"payment",
+      integration_identifier:"s8nt_presale_qjvzblpa",
+      customer_creation:"always",
+      line_items:[{price_data:{currency:"usd",unit_amount:9000,product_data:{name:"S8NT AI Pro — prepaid first year"}},quantity:1}],
       metadata,
-      subscription_data:{metadata},
+      payment_intent_data:{metadata,setup_future_usage:"off_session"},
       adaptive_pricing:{enabled:false},
       custom_text:{submit:{message:ANNUAL_OFFER.terms}},
       ...(key ? {ui_mode:"embedded_page",return_url:confirmation} : {success_url:confirmation,cancel_url:origin+"/offer/checkout"}),
     };
-    const session=await stripe.checkout.sessions.create(params,{idempotencyKey:"annual-checkout-"+data.attemptId});
+    const session=await stripe.checkout.sessions.create(params,{idempotencyKey:"annual-presale-"+data.attemptId});
     if(key&&session.client_secret) return respond({clientSecret:session.client_secret,publishableKey:key});
     if(!key&&session.url) return respond({url:session.url});
     return respond({error:"Unable to open secure checkout."},503);

@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import { browserAuth, useWaitlist, signOut } from "@/lib/waitlistClient";
 
-type Subscription={stripe_subscription_id:string;status:string;current_period_end:string|null;cancel_at_period_end:boolean};
+type Subscription={presale_id:string;stripe_subscription_id:string|null;paid_at:string;launch_at:string|null;first_renewal_at:string|null;paid_through:string|null;renewal_cancelled_at:string|null;renewal_status:string;payment_held:boolean};
 async function portalFetch(options:RequestInit={}) {
   const {data:{session}}=await browserAuth().getSession();
   if(!session) throw Error();
@@ -47,11 +47,12 @@ export default function ManageAccount() {
     }catch{setError(sent?"Enter the correct six-digit code or request another.":"Unable to send a code. Please try again.");}
     finally{setBusy(false);}
   }
-  async function manage(subscriptionId:string){
+  async function manage(presaleId:string,action:"manage"|"cancel"="manage"){
     setBusy(true);setError("");
     try {
-      const res=await portalFetch({method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({subscriptionId})});
+      const res=await portalFetch({method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({presaleId,action})});
       const data=await res.json();
+      if(res.ok&&data.canceled){setRetry(n=>n+1);return;}
       if(!res.ok||typeof data.url!=="string"||new URL(data.url).hostname!=="billing.stripe.com")throw Error();
       window.location.assign(data.url);
     }catch{setError("Unable to open the billing portal. Please try again.");}
@@ -62,9 +63,13 @@ export default function ManageAccount() {
     {error&&<p role="alert">{error} <button className="inlineLink" onClick={()=>setRetry(n=>n+1)}>Try again</button></p>}
     {subscriptions===null&&!error&&<p role="status">Finding your subscriptions…</p>}
     {subscriptions?.length===0&&<p className="lead">No annual subscription was found for this email. If you recently paid, check again in a moment or use the email from your Stripe receipt.</p>}
-    {subscriptions?.map(sub=><div className="subscriptionRow" key={sub.stripe_subscription_id}>
-      <div><strong>S8NT annual subscription · $90/year</strong><p>{sub.status.replaceAll("_"," ")}{sub.cancel_at_period_end?" · Ends at period end":""}{sub.current_period_end?" · "+new Date(sub.current_period_end).toLocaleDateString("en-US",{dateStyle:"medium"}):""}</p></div>
-      <button className="gold" disabled={busy} onClick={()=>void manage(sub.stripe_subscription_id)}>Manage in Stripe</button>
+    {subscriptions?.map(sub=><div className="subscriptionRow" key={sub.presale_id}>
+      <div><strong>S8NT Pro · $90/year</strong>
+        <p>{sub.payment_held?"Payment under review":sub.launch_at?"Paid Pro membership":"Paid — awaiting launch"}</p>
+        <p>{sub.renewal_cancelled_at?"Renewal canceled; prepaid access retained":sub.first_renewal_at?"First renewal: "+new Date(sub.first_renewal_at).toLocaleDateString("en-US",{dateStyle:"medium"}):"First renewal one year after launch"}</p>
+      </div>
+      <div>{sub.stripe_subscription_id&&<button className="gold" disabled={busy} onClick={()=>void manage(sub.presale_id)}>Manage in Stripe</button>}
+        {!sub.renewal_cancelled_at&&<button className="inlineLink" disabled={busy} onClick={()=>void manage(sub.presale_id,"cancel")}>Cancel future renewals</button>}</div>
     </div>)}
     <button className="inlineLink" onClick={()=>void signOut({redirectUrl:"/offer/manage"})}>Sign out or use another email</button>
   </div>;

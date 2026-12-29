@@ -1,13 +1,13 @@
 export const ANNUAL_OFFER = {
   id: "s8nt_annual_90",
-  title: "S8NT AI Annual Access",
+  title: "S8NT AI Pro Annual Access",
   cents: 9000,
   standardCents: 23999,
   currency: "usd",
   price: "$90",
   standardPrice: "$239.99",
   savings: "$149.99",
-  terms: "Billed $90 today and automatically every year from purchase until canceled. Platform access begins at launch.",
+  terms: "$90 today for one year of Pro access starting at launch. Automatically renews for $90 annually starting one year after launch until canceled.",
 } as const;
 
 export const ANNUAL_FEATURES = [

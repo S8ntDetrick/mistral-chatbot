@@ -1,8 +1,9 @@
-import { auth } from "@clerk/nextjs/server";
+import { platformIdentity } from "@/lib/platformIdentity";
 import { NextResponse } from "next/server";
 
 export async function POST(req: Request) {
-  const { userId } = await auth();
+  const identity = await platformIdentity(req);
+  const userId = identity?.userId;
 
   if (!userId) {
     return NextResponse.json(

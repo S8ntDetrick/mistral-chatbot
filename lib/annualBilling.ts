@@ -67,13 +67,13 @@ export async function annualPortalConfiguration(stripe:Stripe) {
   const configured=process.env.STRIPE_ANNUAL_PORTAL_CONFIGURATION_ID;
   if(configured) {
     const config=await stripe.billingPortal.configurations.retrieve(configured);
-    if(!config.active || !config.features.subscription_cancel.enabled) throw Error("Annual cancellation portal unavailable");
+    if(!config.active || (!config.features.subscription_cancel.enabled || config.features.subscription_update.enabled)) throw Error("Annual cancellation portal unavailable");
     return config.id;
   }
   const {data}=await stripe.billingPortal.configurations.list({active:true,limit:100});
   const existing=data.find(config=>config.metadata?.offer===ANNUAL_OFFER.id);
   if(existing) {
-    if(!existing.features.subscription_cancel.enabled) throw Error("Annual cancellation portal unavailable");
+    if((!existing.features.subscription_cancel.enabled || existing.features.subscription_update.enabled)) throw Error("Annual cancellation portal unavailable");
     return existing.id;
   }
   const config=await stripe.billingPortal.configurations.create({

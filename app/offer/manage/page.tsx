@@ -9,7 +9,7 @@ export const metadata:Metadata={title:"Manage annual subscription | S8NT AI",rob
 export default function ManageSubscription() {
   return <div className="s8 annual"><Header><Link href="/offer">Annual offer</Link></Header><main className="checkoutStatus">
     <h1>Manage your subscription.</h1>
-    <p className="lead">Verify the email address you used at checkout to view your annual subscription and open Stripe’s secure billing portal.</p>
+    <p className="lead">Verify the email address you used at checkout to view your prepaid Pro membership, cancel future renewals, or manage your billing after launch.</p>
     <ManageAccount/>
   </main><Footer/></div>;
 }

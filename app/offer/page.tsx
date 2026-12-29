@@ -62,7 +62,7 @@ export default function AnnualOfferPage() {
         <h2>Before you subscribe</h2>
         <dl>
           <div><dt>When will I be able to use S8NT?</dt><dd>S8NT is in development. You are reserving access when the platform launches; a confirmed launch date has not been announced. The features shown are planned.</dd></div>
-          <div><dt>How will I be billed?</dt><dd>$90 is charged today and automatically every year from the date of purchase until you cancel.</dd></div>
+          <div><dt>How will I be billed?</dt><dd>$90 today covers your first year of Pro from launch. Your first $90 renewal is one year after launch, then annually until canceled.</dd></div>
           <div><dt>Can I cancel?</dt><dd>You can cancel future renewals through <Link href="/offer/manage">Manage subscription</Link>. See the <Link href="/tos">Terms of Service</Link> for payment and refund terms.</dd></div>
         </dl>
       </section>
