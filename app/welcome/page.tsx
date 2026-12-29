@@ -1,5 +1,6 @@
 "use client";
 import Image from "next/image";
+import Link from "next/link";
 import { useState, useEffect } from "react";
 import { useWaitlist, signOut, waitlistFetch } from "@/lib/waitlistClient";
 import { SharePanel } from "../_brand/campaign";
@@ -13,6 +14,7 @@ export default function Welcome() {
 
   return <div className="s8">
     <Header>
+      {userId && <Link href="/start/welcome">Supporter progress</Link>}
       {userId && <button onClick={() => void signOut({ redirectUrl: "/join?mode=signin" })}>Sign out</button>}
     </Header>
     {userId ? <WelcomeContent key={userId}/> : <main role="status">Checking your account…</main>}
@@ -40,6 +42,8 @@ function WelcomeContent() {
         if (ctrl.signal.aborted) return;
         if (data.rewardUnlocked !== true) throw Error();
         setUnlocked(true);
+        // Remember discovery even if the subscriber does not download the book.
+        void waitlistFetch("/api/waitlist/account",{method:"POST"},"/join?mode=signin").catch(()=>{});
         setError("");
       } catch {
         if (!ctrl.signal.aborted) setError("We couldn’t load your ebook yet. Please try again.");

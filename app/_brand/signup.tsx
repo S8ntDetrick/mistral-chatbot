@@ -31,20 +31,22 @@ export function Signup({inline=false,campaign="join"}:{inline?:boolean;campaign?
 
     try {
       if (login) {
-        const account = await waitlistFetch("/api/waitlist/share",{},signInPath);
+        const account = await waitlistFetch("/api/waitlist/account",{},signInPath);
         if (account.status === 404) {
           setError("No waitlist spot was found. Sign out and choose Join the waitlist.");
           setLoading(false);
           return;
         }
         if (!account.ok) throw new Error("Account unavailable");
-        window.location.replace(welcome);
+        const profile=await account.json();
+        const accountDefault=start&&(inline||new URLSearchParams(window.location.search).get("return")==="account");
+        window.location.replace(accountDefault&&profile.signupCampaign==="join"?"/welcome":welcome);
         return;
       }
       const response = await waitlistFetch("/api/waitlist/signup", {
         method: "POST",
         headers: {"Content-Type":"application/json"},
-        body: JSON.stringify({referralCode:new URLSearchParams(window.location.search).get("ref")}),
+        body: JSON.stringify({campaign,referralCode:new URLSearchParams(window.location.search).get("ref")}),
       },signInPath);
 
       if (response.status === 409) {
@@ -64,7 +66,7 @@ export function Signup({inline=false,campaign="join"}:{inline?:boolean;campaign?
       );
       setLoading(false);
     }
-  }, [login, start, welcome, signInPath]);
+  }, [login, start, welcome, signInPath, inline, campaign]);
 
   // Automatically register authenticated visitors.
 
@@ -76,7 +78,7 @@ export function Signup({inline=false,campaign="join"}:{inline?:boolean;campaign?
   }, [inline, started, login, isLoaded, isSignedIn, completeRegistration]);
 
   if(inline && isSignedIn && !started){
-    return <a className="gold" href={welcome}>{start?"Open your account ↗":"Get your free ebook ↗"}</a>;
+    return <a className="gold" href={start?"/start?mode=signin&return=account":welcome}>{start?"Open your account ↗":"Get your free ebook ↗"}</a>;
   }
   return <div className="entry">
         {!inline && <>

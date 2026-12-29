@@ -15,7 +15,7 @@ export function Footer() {
 }
 
 export function JoinLink({login=false,campaign="join"}:{login?:boolean;campaign?:"join"|"start"}) {
-  return <Link className={login?"textLink":"gold"} href={`/${campaign}${login?"?mode=signin":""}`}>
+  return <Link className={login?"textLink":"gold"} href={`/${campaign}${login?(campaign==="start"?"?mode=signin&return=account":"?mode=signin"):""}`}>
     {login?"Sign in":<>Join the waitlist <span aria-hidden>↗</span></>}
   </Link>
 }

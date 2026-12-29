@@ -12,8 +12,18 @@ const db = {
   }},
   from(table) {
     const filters = {};
+    let updateValues;
     return {
       select() { return this; },
+      update(values) { updateValues=values;return this; },
+      is(k,v) {
+        assert.equal(table,"waitlist_users");
+        assert.deepEqual(filters,{id:"owner",clerk_user_id:"supabase:account"});
+        assert.deepEqual([k,v],["ebook_page_seen_at",null]);
+        assert.ok(updateValues.ebook_page_seen_at);
+        if(!user.ebook_page_seen_at)user.ebook_page_seen_at=updateValues.ebook_page_seen_at;
+        return {error:null};
+      },
       eq(k, v) { filters[k] = v; return this; },
       not(k, op, value) {
         assert.equal(op,"is");
@@ -69,13 +79,14 @@ async function run() {
   const signup = load("app/api/waitlist/signup/route.ts", modules);
   const book = load("app/api/waitlist/reward/route.ts", modules);
   const share = load("app/api/waitlist/share/route.ts", modules);
+  const account = load("app/api/waitlist/account/route.ts", modules);
   const progress = load("app/api/waitlist/progress/route.ts", modules);
   const req = (method = "POST", token = true) => new Request("https://example.invalid", {
     method, headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer session" } : {}) },
     ...(method === "POST" ? { body: JSON.stringify({ userId: "fake", email: "fake", referralCode: "a".repeat(24) }) } : {})
   });
 
-  for (const endpoint of [signup.POST, book.GET, book.POST, share.GET]) {
+  for (const endpoint of [signup.POST, book.GET, book.POST, share.GET, account.GET, account.POST]) {
     assert.equal((await endpoint(req("POST", false))).status, 401);
     authUser = { ...identity, email_confirmed_at: null };
     assert.equal((await endpoint(req())).status, 401);
@@ -88,10 +99,13 @@ async function run() {
   const registered = await signup.POST(req());
   assert.equal(registered.status, 200);
   assert.deepEqual(await registered.json(), { success: true, redirect: "/welcome" });
-  assert.deepEqual(calls, [["register_verified_waitlist_user", { p_email: "owner@example.invalid", p_clerk_user_id: "supabase:account", p_referral_code: "a".repeat(24) }]]);
+  assert.deepEqual(calls, [["register_campaign_waitlist_user", { p_email: "owner@example.invalid", p_clerk_user_id: "supabase:account", p_campaign: "join", p_referral_code: "a".repeat(24) }]]);
   const emptyBody = await signup.POST(new Request("https://example.invalid", { method: "POST", headers: { Authorization: "Bearer session" } }));
   assert.equal(emptyBody.status, 200);
-  assert.deepEqual(calls[1], ["register_verified_waitlist_user", { p_email: "owner@example.invalid", p_clerk_user_id: "supabase:account" }]);
+  assert.deepEqual(calls[1], ["register_campaign_waitlist_user", { p_email: "owner@example.invalid", p_clerk_user_id: "supabase:account", p_campaign: "join" }]);
+  const started = await signup.POST(new Request("https://example.invalid",{method:"POST",headers:{Authorization:"Bearer session","Content-Type":"application/json"},body:JSON.stringify({campaign:"start"})}));
+  assert.deepEqual(await started.json(),{success:true,redirect:"/start/welcome"});
+  assert.equal(calls[2][1].p_campaign,"start");
   registerError = { message: "Account identity conflict" };
   assert.equal((await signup.POST(req())).status, 409);
   registerError = null;
@@ -125,6 +139,14 @@ async function run() {
   assert.equal(invitation.status,200);
   assert.deepEqual(await invitation.json(),{success:true,referralCode:"b".repeat(24),verifiedReferrals:2});
   assert.equal(invitation.headers.get("cache-control"),"private, no-store");
+  user={id:"owner",email_verified_at:"2026-12-28",signup_campaign:"start",ebook_page_seen_at:null};
+  assert.deepEqual(await (await account.GET(req("GET"))).json(),{signupCampaign:"start",ebookSeen:false});
+  assert.deepEqual(await (await account.POST(req())).json(),{signupCampaign:"start",ebookSeen:true});
+  assert.deepEqual(await (await account.GET(req("GET"))).json(),{signupCampaign:"start",ebookSeen:true});
+  user={id:"owner",email_verified_at:"2026-12-28",signup_campaign:"join",ebook_page_seen_at:"2026-12-28"};
+  assert.deepEqual(await (await account.GET(req("GET"))).json(),{signupCampaign:"join",ebookSeen:true});
+  user=null;
+  assert.equal((await account.POST(req())).status,404);
   const tally=await progress.GET();
   assert.deepEqual(await tally.json(),{verifiedCount:4});
   countError={message:"unavailable"};
