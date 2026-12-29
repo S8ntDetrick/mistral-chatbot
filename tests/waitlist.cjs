@@ -77,10 +77,10 @@ async function run() {
   const registered = await signup.POST(req());
   assert.equal(registered.status, 200);
   assert.deepEqual(await registered.json(), { success: true, redirect: "/welcome" });
-  assert.deepEqual(calls, [["register_verified_waitlist_user", { p_email: "owner@example.invalid", p_clerk_user_id: "supabase:account" }]]);
+  assert.deepEqual(calls, [["register_verified_waitlist_user", { p_email: "owner@example.invalid", p_clerk_user_id: "supabase:account", p_referral_code: "a".repeat(24) }]]);
   const emptyBody = await signup.POST(new Request("https://example.invalid", { method: "POST", headers: { Authorization: "Bearer session" } }));
   assert.equal(emptyBody.status, 200);
-  assert.deepEqual(calls[1], calls[0]);
+  assert.deepEqual(calls[1], ["register_verified_waitlist_user", { p_email: "owner@example.invalid", p_clerk_user_id: "supabase:account" }]);
   registerError = { message: "Account identity conflict" };
   assert.equal((await signup.POST(req())).status, 409);
   registerError = null;
