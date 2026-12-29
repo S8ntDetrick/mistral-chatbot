@@ -31,18 +31,16 @@ export default function PaymentForm() {
     } catch { setError("We couldn't start checkout. Please try again."); }
     finally { setPending(false); }
   }
-  return <section className="payCard">
+  return <section className="payCard" aria-label="Buy now">
     {checkout && stripePromise ? <EmbeddedCheckoutProvider stripe={stripePromise} options={{clientSecret:checkout.clientSecret}}>
       <EmbeddedCheckout/>
     </EmbeddedCheckoutProvider> : <>
-      <h2>Secure payment</h2>
-      <p>Complete your purchase securely with Stripe. Use the email address you want to associate with your S8NT subscription.</p>
       <label><input type="checkbox" checked={accepted} onChange={event=>setAccepted(event.target.checked)}/>
-        <span>I understand that $90 is charged today and automatically renewed every year, that platform access begins at launch, and agree to the <Link href="/tos" target="_blank">Terms of Service</Link> and <Link href="/privacy" target="_blank">Privacy Policy</Link>.</span>
+        <span>I agree to pay $90 today and every year until canceled. Access begins at launch. I accept the <Link href="/tos" target="_blank">Terms of Service</Link> and <Link href="/privacy" target="_blank">Privacy Policy</Link>.</span>
       </label>
-      <button className="gold" type="button" disabled={!accepted||pending} onClick={()=>void begin()}>{pending?"Opening secure checkout…":"Continue to secure payment"}</button>
+      <button className="gold" type="button" disabled={!accepted||pending} onClick={()=>void begin()}>{pending?"Opening checkout…":"Buy now"}</button>
       {error&&<p role="alert" className="payError">{error}</p>}
-      <p>Payments are processed by Stripe. S8NT does not collect your full card number.</p>
+      <p className="paymentNote">Secure checkout powered by Stripe.</p>
     </>}
   </section>;
 }

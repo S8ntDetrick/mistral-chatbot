@@ -17,9 +17,7 @@ export default function AnnualCheckout() {
       <Link href="/offer" className="checkoutBack">← Back to offer</Link>
       <div className="checkoutGrid">
         <section className="orderSummary">
-          <div className="eyebrow">Your annual subscription</div>
           <h1>S8NT AI Annual Access</h1>
-          <p className="lead">One subscription for the tools we’re building to help you learn, create, and grow.</p>
           <ul>{ANNUAL_FEATURES.map(feature=><li key={feature.name}>{feature.name}</li>)}</ul>
           <div className="comparison"><span>Planned annual price</span><del>{ANNUAL_OFFER.standardPrice}</del></div>
           <div className="priceLine"><strong>{ANNUAL_OFFER.price}</strong><span>/ year</span></div>
