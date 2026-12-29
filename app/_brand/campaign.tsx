@@ -52,7 +52,7 @@ export function SharePanel({campaign,required=false}:{campaign:"join"|"start";re
   const book=campaign==="join";
   const signInPath=book?"/join?mode=signin":"/start?mode=signin";
   useEffect(()=>{
-    setCanShare(typeof navigator.share==="function");
+    const shareTimer=window.setTimeout(()=>setCanShare(typeof navigator.share==="function"),0);
     const ctrl=new AbortController();
     async function load(){
       try{
@@ -67,7 +67,7 @@ export function SharePanel({campaign,required=false}:{campaign:"join"|"start";re
     }
     void load();
     const timer=window.setInterval(load,60000);
-    return()=>{ctrl.abort();window.clearInterval(timer);};
+    return()=>{ctrl.abort();window.clearInterval(timer);window.clearTimeout(shareTimer);};
   },[retry,required,signInPath]);
   const link=stats?"https://s8nt.ai/"+campaign+"?ref="+stats.referralCode:"";
   const text=book?"Get your free Saints & Icons ebook and join the S8NT community.":"Join me in helping bring S8NT AI to life. Together, we can reach 100,000 supporters.";
