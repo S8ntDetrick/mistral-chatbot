@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
 
 const identity = { id: "account", email: "Owner@example.invalid", email_confirmed_at: "2026-12-28" };
-let authUser, user, reward, registerError, storageError, signed = 0, calls = [];
+let authUser, user, reward, registerError, storageError, countError, signed = 0, calls = [];
 const db = {
   auth: { getUser(token) {
     assert.equal(token, "session");
@@ -15,6 +15,15 @@ const db = {
     return {
       select() { return this; },
       eq(k, v) { filters[k] = v; return this; },
+      not(k, op, value) {
+        assert.equal(op,"is");
+        assert.equal(value,null);
+        if (table === "waitlist_users") { assert.equal(k,"email_verified_at"); return {count:countError?null:4,error:countError}; }
+        assert.equal(table,"waitlist_referrals");
+        assert.equal(k,"verified_at");
+        assert.deepEqual(filters,{referrer_id:"owner",status:"verified"});
+        return {count:2,error:null};
+      },
       maybeSingle() {
         if (table === "waitlist_users") {
           assert.deepEqual(filters, { clerk_user_id: "supabase:account" });
@@ -59,12 +68,14 @@ async function run() {
   modules["@/lib/waitlistIdentity"] = load("lib/waitlistIdentity.ts", modules);
   const signup = load("app/api/waitlist/signup/route.ts", modules);
   const book = load("app/api/waitlist/reward/route.ts", modules);
+  const share = load("app/api/waitlist/share/route.ts", modules);
+  const progress = load("app/api/waitlist/progress/route.ts", modules);
   const req = (method = "POST", token = true) => new Request("https://example.invalid", {
     method, headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer session" } : {}) },
     ...(method === "POST" ? { body: JSON.stringify({ userId: "fake", email: "fake", referralCode: "a".repeat(24) }) } : {})
   });
 
-  for (const endpoint of [signup.POST, book.GET, book.POST]) {
+  for (const endpoint of [signup.POST, book.GET, book.POST, share.GET]) {
     assert.equal((await endpoint(req("POST", false))).status, 401);
     authUser = { ...identity, email_confirmed_at: null };
     assert.equal((await endpoint(req())).status, 401);
@@ -107,6 +118,17 @@ async function run() {
   assert.equal(signed, 1);
   storageError = { message: "unavailable" };
   assert.equal((await book.POST(req())).status, 503);
-  console.log("Waitlist signup and ebook reward tests passed.");
+  user=null;
+  assert.equal((await share.GET(req("GET"))).status,404);
+  user={id:"owner",email_verified_at:"2026-12-28",referral_code:"b".repeat(24)};
+  const invitation=await share.GET(req("GET"));
+  assert.equal(invitation.status,200);
+  assert.deepEqual(await invitation.json(),{success:true,referralCode:"b".repeat(24),verifiedReferrals:2});
+  assert.equal(invitation.headers.get("cache-control"),"private, no-store");
+  const tally=await progress.GET();
+  assert.deepEqual(await tally.json(),{verifiedCount:4});
+  countError={message:"unavailable"};
+  assert.equal((await progress.GET()).status,503);
+  console.log("Waitlist signup, ebook reward, sharing and progress tests passed.");
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });
