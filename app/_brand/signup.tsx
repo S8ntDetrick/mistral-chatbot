@@ -76,7 +76,7 @@ export function Signup({inline=false,campaign="join"}:{inline?:boolean;campaign?
   }, [inline, started, login, isLoaded, isSignedIn, completeRegistration]);
 
   if(inline && isSignedIn && !started){
-    return <a className="gold" href={welcome}>Get your free ebook ↗</a>;
+    return <a className="gold" href={welcome}>{start?"Open your account ↗":"Get your free ebook ↗"}</a>;
   }
   return <div className="entry">
         {!inline && <>
