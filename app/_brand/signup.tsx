@@ -15,7 +15,10 @@ export function Signup({inline=false}:{inline?:boolean}){
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(()=>{setLogin(!inline && new URLSearchParams(window.location.search).get("mode")==="signin")},[inline]);
+  useEffect(()=>{
+    const timer=window.setTimeout(()=>setLogin(!inline && new URLSearchParams(window.location.search).get("mode")==="signin"),0);
+    return ()=>window.clearTimeout(timer);
+  },[inline]);
 
   // Synchronize authenticated users with Supabase.
 
@@ -25,30 +28,22 @@ export function Signup({inline=false}:{inline?:boolean}){
 
     try {
       if (login) {
-        const account = await waitlistFetch("/api/waitlist/referral");
+        const account = await waitlistFetch("/api/waitlist/reward");
         if (account.status === 404) {
           setError("No waitlist spot was found. Sign out and choose Join the waitlist.");
           setLoading(false);
           return;
         }
         if (!account.ok) throw new Error("Account unavailable");
-        window.location.replace("/referral");
+        window.location.replace("/welcome");
         return;
       }
-      const referralCode = new URLSearchParams(
-        window.location.search
-      ).get("ref");
-
       const response = await waitlistFetch("/api/waitlist/signup", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ referralCode }),
       });
 
       if (response.status === 409) {
-        setError("This email belongs to an earlier account. Your referrals are preserved while migration is pending.");
+        setError("This email belongs to an earlier account. Your waitlist spot is preserved while migration is pending.");
         setLoading(false);
         return;
       }
@@ -57,10 +52,10 @@ export function Signup({inline=false}:{inline?:boolean}){
       }
 
 
-      window.location.replace("/referral");
+      window.location.replace("/welcome");
     } catch {
       setError(
-        login ? "Unable to open your dashboard. Please try again." : "Unable to complete registration. Please try again."
+        login ? "Unable to open your ebook. Please try again." : "Unable to complete registration. Please try again."
       );
       setLoading(false);
     }
@@ -76,19 +71,19 @@ export function Signup({inline=false}:{inline?:boolean}){
   }, [inline, started, login, isLoaded, isSignedIn, completeRegistration]);
 
   if(inline && isSignedIn && !started){
-    return <a className="gold" href="/referral">View your dashboard ↗</a>;
+    return <a className="gold" href="/welcome">Get your free ebook ↗</a>;
   }
   return <div className="entry">
         {!inline && <>
         <div className="eyebrow">{login?"Member sign in":"Early access"}</div>
         <h1>{login?"Welcome back.":<>A new era of <em>faith-based AI.</em></>}</h1>
-        <p className="lead">{login?"Sign in to view your referrals and rewards.":"Study Scripture, explore history, and create images and documents with a Christian AI assistant. Join free with your email."}</p></>}
+        <p className="lead">{login?"Sign in to access your free ebook and waitlist account.":"Study Scripture, explore history, and create images and documents with a Christian AI assistant. Join free and receive a complimentary ebook."}</p></>}
         {login===null || !isLoaded ? <p role="status">Loading…</p> : isSignedIn ?
           <div className="actions">{error ? <>
             <p role="alert">{error}</p>
             <button onClick={completeRegistration} disabled={loading}>Try again</button>
             <button onClick={()=>void signOut({redirectUrl:"/join"})}>Sign out</button>
-          </> : <p role="status">Opening your dashboard…</p>}</div>
+          </> : <p role="status">Opening your ebook…</p>}</div>
           : <WaitlistAuth onVerified={()=>setStarted(true)} login={login} toggle={()=>{
             if(inline){setLogin(!login);return;}
             const url=new URL(window.location.href);
@@ -97,7 +92,7 @@ export function Signup({inline=false}:{inline?:boolean}){
             window.history.replaceState(window.history.state,"",url);
             setLogin(!login);
           }}/>}
-        {!inline && !login && <p className="incentive">Invite five friends who verify their email to unlock the <i>Saints &amp; Icons</i> ebook.</p>}
+        {!inline && !login && <p className="incentive">Verify your email to receive your free <i>Saints &amp; Icons</i> ebook immediately. No purchase required.</p>}
       </div>;
 }
 function WaitlistAuth({login,toggle,onVerified}:{login:boolean;toggle:()=>void;onVerified:()=>void}) {

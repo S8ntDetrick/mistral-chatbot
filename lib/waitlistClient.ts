@@ -20,7 +20,7 @@ export function useWaitlist() {
   return {userId,isLoaded:userId!==undefined,isSignedIn:!!userId};
 }
 export async function waitlistFetch(path:string, options:RequestInit={}) {
-  if (!["/api/waitlist/signup","/api/waitlist/referral"].includes(path)) throw Error("Invalid path");
+  if (!["/api/waitlist/signup","/api/waitlist/reward"].includes(path)) throw Error("Invalid path");
   const {data:{session}}=await browserAuth().getSession();
   if(!session) throw Error("Sign in again");
   const headers=new Headers(options.headers);
