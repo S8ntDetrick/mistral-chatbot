@@ -16,6 +16,19 @@ export function Signup({inline=false,campaign="join"}:{inline?:boolean;campaign?
   const [started,setStarted]=useState(false);
   const { isLoaded, isSignedIn } = useWaitlist();
   const [login,setLogin]=useState<boolean|null>(null);
+  const [needsSignup,setNeedsSignup]=useState(false);
+  const toggleMode=()=>{
+    if(!inline){
+      const url=new URL(window.location.href);
+      if(login){
+        url.searchParams.delete("mode");
+        url.searchParams.delete("return");
+      } else url.searchParams.set("mode","signin");
+      window.history.replaceState(window.history.state,"",url);
+    }
+    setNeedsSignup(false);
+    setLogin(!login);
+  };
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -34,7 +47,7 @@ export function Signup({inline=false,campaign="join"}:{inline?:boolean;campaign?
       if (login) {
         const account = await waitlistFetch("/api/waitlist/account",{},signInPath);
         if (account.status === 404) {
-          setError("No waitlist spot was found. Sign out and choose Join the waitlist.");
+          setNeedsSignup(true);
           setLoading(false);
           return;
         }
@@ -87,19 +100,16 @@ export function Signup({inline=false,campaign="join"}:{inline?:boolean;campaign?
         <h1>{login?"Welcome back.":start?<>Together, we build <em>something greater.</em></>:<>A new era of <em>faith-based AI.</em></>}</h1>
         <p className="lead">{login?(start?"Sign in to your waitlist account.":"Sign in to access your free ebook and waitlist account."):start?"Help bring a Christian AI assistant to life. Be part of our goal of 100,000 verified supporters. Join the free waitlist and together, we can make this vision a reality.":"Study Scripture, explore history, and create images and documents with a Christian AI assistant. Join free and receive a complimentary ebook."}</p></>}
         {login===null || !isLoaded ? <p role="status">Loading…</p> : isSignedIn ?
-          <div className="actions">{error ? <>
+          <div className="actions">{needsSignup ? <>
+            <p role="status">Your email is verified. Join the waitlist to finish signing up.</p>
+            <button className="gold" onClick={toggleMode}>Join the waitlist</button>
+            <button onClick={()=>void signOut({redirectUrl:signInPath})}>Sign out</button>
+          </> : error ? <>
             <p role="alert">{error}</p>
             <button onClick={completeRegistration} disabled={loading}>Try again</button>
             <button onClick={()=>void signOut({redirectUrl:signInPath})}>Sign out</button>
           </> : <p role="status">{start?"Opening your account…":"Opening your ebook…"}</p>}</div>
-          : <WaitlistAuth start={start} onVerified={()=>setStarted(true)} login={login} toggle={()=>{
-            if(inline){setLogin(!login);return;}
-            const url=new URL(window.location.href);
-            if(login) url.searchParams.delete("mode");
-            else url.searchParams.set("mode","signin");
-            window.history.replaceState(window.history.state,"",url);
-            setLogin(!login);
-          }}/>}
+          : <WaitlistAuth start={start} onVerified={()=>setStarted(true)} login={login} toggle={toggleMode}/>}
         {!inline && !login && start && <p className="incentive">S8NT is coming soon. Verify your email to join the waitlist and receive launch updates. No payment required.</p>}
         {!inline && !login && !start && (
           <p className="incentive" style={{display:"flex", alignItems:"center", gap:16, textAlign:"left"}}>
@@ -131,6 +141,17 @@ function WaitlistAuth({login,toggle,onVerified,start}:{login:boolean;toggle:()=>
       const auth=browserAuth();
       if(action==="send"){
         const {error}=await auth.signInWithOtp({email:email.trim(),options:{shouldCreateUser:!login}});
+        if(login && error && error.status!==429 && (
+          error.code==="user_not_found" ||
+          /^signups not allowed for otp\.?$/i.test(error.message.trim())
+        )){
+          setSent(false);
+          setSeconds(0);
+          setToken("");
+          toggle();
+          setMessage("We couldn’t find an account for this email. Join the waitlist to get started.");
+          return;
+        }
         if(error) throw error;
         setSent(true);
         setSeconds(60);
@@ -144,7 +165,7 @@ function WaitlistAuth({login,toggle,onVerified,start}:{login:boolean;toggle:()=>
     } catch(e) {
       setMessage(e instanceof Error && "status" in e && e.status===429
         ? "Too many attempts. Please wait before trying again."
-        : action==="verify" ? "Check the code or request a new one." : login ? "Check your email address and try again, or join the waitlist." : "We couldn’t send your code. Please try again in a few minutes.");
+        : action==="verify" ? "Check the code or request a new one." : "We couldn’t send your code. Please try again in a few minutes.");
     } finally {setBusy(false);}
   }
   const style="w-full rounded-xl border border-white/20 bg-white/5 px-4 py-3.5 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-50";
@@ -155,7 +176,7 @@ function WaitlistAuth({login,toggle,onVerified,start}:{login:boolean;toggle:()=>
         <input className={style} aria-label="Email code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} minLength={6} placeholder="6-digit code" required value={token} onChange={e=>setToken(e.target.value)} />
       </> : <>
         <label className="sr-only" htmlFor="email">Email address</label>
-        <input className={style} id="email" type="email" autoComplete="email" placeholder="Enter your email address" required value={email} onChange={e=>setEmail(e.target.value)} />
+        <input className={style} id="email" type="email" autoComplete="email" placeholder="Enter your email address" required value={email} onChange={e=>{setEmail(e.target.value);setMessage("");}} />
       </>}
       <button className="w-full rounded-xl bg-[#F59E0B] py-3.5 font-semibold text-black hover:bg-amber-400 disabled:opacity-70">{busy?"Please wait…":sent?(login?"Sign in":"Verify code"):login?"Send sign-in code":start?"Start together":"Join the waitlist"}</button>
       {sent ? <div className="flex justify-between">
