@@ -1,7 +1,6 @@
-import { auth } from "@clerk/nextjs/server";
+import { platformIdentity } from "@/lib/platformIdentity";
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { getUserTier } from "@/lib/getUserTier";
 
 const QUESTION_LIMITS = {
   free: 12,
@@ -10,7 +9,8 @@ const QUESTION_LIMITS = {
 } as const;
 
 export async function POST(req: Request) {
-  const { userId } = await auth();
+  const identity = await platformIdentity(req);
+  const userId = identity?.userId;
 
   if (!userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -23,13 +23,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Prompt is required" }, { status: 400 });
   }
 
-  const { data: sub } = await supabaseAdmin
-    .from("subscriptions")
-    .select("tier, status, cancel_at_period_end, current_period_end")
-    .eq("clerk_user_id", userId)
-    .maybeSingle();
-
-  const tier = getUserTier(sub);
+  const tier = identity!.tier;
   const limit = QUESTION_LIMITS[tier];
 
   const today = new Date().toISOString().slice(0, 10);

@@ -7,10 +7,13 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:waitlist": "node tests/waitlist.cjs"
+    "test:waitlist": "node tests/waitlist.cjs",
+    "test:annual": "node tests/annual.cjs"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.2.4",
+    "@stripe/react-stripe-js": "8.0.1",
+    "@stripe/stripe-js": "10.5.1",
     "@supabase/supabase-js": "^2.104.0",
     "next": "16.1.2",
     "react": "19.2.3",

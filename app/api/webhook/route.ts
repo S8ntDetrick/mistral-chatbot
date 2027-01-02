@@ -2,6 +2,8 @@ import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { isAnnualOffer, syncAnnualSubscription } from "@/lib/annualSubscription";
+import { isPresale, syncPresaleCheckout, syncPresaleSubscription, syncPresaleInvoice, holdPresalePayment } from "@/lib/annualPresales";
 
 function getStripe() {
   const secretKey = process.env.STRIPE_SECRET_KEY;
@@ -38,6 +40,55 @@ export async function POST(req: Request) {
       signature,
       process.env.STRIPE_WEBHOOK_SECRET
     );
+
+    // Revised launch-based presales are fulfilled only by verified Stripe webhooks.
+    if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded" || event.type === "checkout.session.async_payment_failed") {
+      const session=event.data.object as Stripe.Checkout.Session;
+      if(isPresale(session.metadata)){
+        if(session.payment_status==="paid")await syncPresaleCheckout(stripe,session);
+        return NextResponse.json({received:true});
+      }
+    }
+    if(event.type==="customer.subscription.created"||event.type==="customer.subscription.updated"||event.type==="customer.subscription.deleted"){
+      const sub=event.data.object as Stripe.Subscription;
+      if(isPresale(sub.metadata)){
+        await syncPresaleSubscription(stripe,sub.id);
+        return NextResponse.json({received:true});
+      }
+    }
+    if(event.type==="invoice.paid"||event.type==="invoice.payment_failed"){
+      if(await syncPresaleInvoice(stripe,event.data.object as Stripe.Invoice))return NextResponse.json({received:true});
+    }
+    if(event.type==="charge.refunded"||event.type==="charge.dispute.created"||event.type==="radar.early_fraud_warning.created"){
+      const obj=event.data.object;
+      const charge=event.type==="charge.refunded"?(obj as Stripe.Charge).id:
+        (obj as Stripe.Dispute|Stripe.Radar.EarlyFraudWarning).charge;
+      const chargeId=typeof charge==="string"?charge:charge?.id;
+      if(chargeId)await holdPresalePayment(stripe,chargeId,event.type==="charge.refunded"?"refund":event.type==="charge.dispute.created"?"dispute":"fraud_warning");
+      return NextResponse.json({received:true});
+    }
+
+    // Separate the new annual offer from the existing Basic/Pro subscription flow.
+    if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
+      const session=event.data.object as Stripe.Checkout.Session;
+      if(isAnnualOffer(session.metadata)) {
+        if(session.mode!=="subscription") return new NextResponse("Invalid annual checkout",{status:400});
+        if(session.payment_status==="paid" && typeof session.subscription==="string") {
+          try { await syncAnnualSubscription(stripe,session.subscription); }
+          catch { return new NextResponse("Annual subscription sync failed",{status:500}); }
+        }
+        return NextResponse.json({received:true});
+      }
+    }
+
+    if (event.type==="customer.subscription.created" || event.type==="customer.subscription.updated" || event.type==="customer.subscription.deleted") {
+      const subscription=event.data.object as Stripe.Subscription;
+      if(isAnnualOffer(subscription.metadata)) {
+        try { await syncAnnualSubscription(stripe,subscription.id); }
+        catch { return new NextResponse("Annual subscription sync failed",{status:500}); }
+        return NextResponse.json({received:true});
+      }
+    }
 
     if (event.type === "checkout.session.completed") {
       const session = event.data.object as Stripe.Checkout.Session;
