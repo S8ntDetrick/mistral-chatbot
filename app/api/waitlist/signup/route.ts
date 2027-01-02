@@ -40,7 +40,7 @@ export async function POST(request: Request) {
     }
 
     const profile = await supabaseAdmin.from("waitlist_users")
-      .select("signup_campaign,guide_downloaded_at").eq("id",userIdRegistered).single();
+      .select("signup_campaign").eq("id",userIdRegistered).single();
     if (profile.error || !profile.data) {
       return NextResponse.json({error:"Unable to retrieve account."},{status:500});
     }

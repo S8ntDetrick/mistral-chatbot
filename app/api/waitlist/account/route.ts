@@ -16,7 +16,7 @@ async function account(request:Request,markSeen:boolean){
  try{
   const identity=await waitlistIdentity(request);
   if(!identity?.userId)return respond({error:"Unauthorized"},401);
-  const {data:user,error}=await supabaseAdmin.from("waitlist_users").select("id,email_verified_at,signup_campaign,guide_downloaded_at,ebook_page_seen_at").eq("clerk_user_id",identity.userId).maybeSingle();
+  const {data:user,error}=await supabaseAdmin.from("waitlist_users").select("id,email_verified_at,signup_campaign,ebook_page_seen_at").eq("clerk_user_id",identity.userId).maybeSingle();
   if(error)return respond({error:"Unable to retrieve account."},500);
   if(!user?.email_verified_at)return respond({error:"Waitlist registration required."},404);
   if(markSeen&&!user.ebook_page_seen_at){

@@ -4,9 +4,11 @@ import Link from "next/link";
 import {waitlistFetch} from "@/lib/waitlistClient";
 
 export default function DownloadGuide(){
+  const [downloaded,setDownloaded]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   async function download(){
+    setDownloaded(false);
     setBusy(true);
     setError("");
     try {
@@ -25,9 +27,7 @@ export default function DownloadGuide(){
       link.click();
       link.remove();
       setTimeout(()=>URL.revokeObjectURL(link.href),60000);
-      const saved=await waitlistFetch("/api/waitlist/guide",{method:"PATCH"},"/guide").catch(()=>null);
-      if(saved?.ok) window.location.replace("/start/welcome");
-      else setError("Your download started, but we couldn’t save your progress.");
+      setDownloaded(true);
     } catch {
       setError("Couldn’t open your PDF. Try again or verify your email.");
     } finally {
@@ -39,6 +39,7 @@ export default function DownloadGuide(){
     <button className="gold" style={{marginTop:28}} disabled={busy} onClick={download}>
       {busy?"Preparing PDF…":"Download free PDF ↓"}
     </button>
+    {downloaded && <p role="status">Your download started. You can download the guide again anytime.</p>}
     {error && <p role="alert">{error} <Link href="/guide">Verify email</Link></p>}
   </section>;
 }

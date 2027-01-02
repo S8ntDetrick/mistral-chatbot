@@ -53,13 +53,3 @@ export async function POST(request: Request) {
     return respond({ error: "Unable to load your ebook." }, 500);
   }
 }
-
-export async function PATCH(request:Request){
-  const identity=await waitlistIdentity(request);
-  if(!identity?.userId) return respond({error:"Unauthorized"},401);
-  const {error}=await supabaseAdmin.from("waitlist_users")
-    .update({guide_downloaded_at:new Date().toISOString()})
-    .eq("clerk_user_id",identity.userId).eq("signup_campaign","guide")
-    .not("email_verified_at","is",null).is("guide_downloaded_at",null);
-  return error ? respond({error:"Unable to record download."},500) : respond({ok:true});
-}

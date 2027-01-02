@@ -35,7 +35,7 @@ function EbookNavigation(){
   async function load(){
    try{
     const res=await waitlistFetch("/api/waitlist/account",{signal:ctrl.signal},"/start?mode=signin");
-    if(res.ok){const data=await res.json();if(!ctrl.signal.aborted)setEbook(data.signupCampaign==="join"?"/welcome":null);}
+    if(res.ok){const data=await res.json();if(!ctrl.signal.aborted)setEbook(data.signupCampaign==="guide"?"/guide/download":data.signupCampaign==="join"?"/welcome":null);}
    }catch{}
   }
   void load();
