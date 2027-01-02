@@ -62,7 +62,9 @@ export default function CoinWelcome(){
     <p className="text-gray-300">S8NT Coin is the upcoming token for the S8NT AI community. {data.opens?
       "Your access window opens "+new Date(Date.parse(data.opens)-hours*3600000).toLocaleString()+".":"We’ll email you when presale dates are announced."}</p>
     {!data.frozen&&<>
-      <p className="mt-4">{next?"Reach the top "+format(next.max)+" for access "+next.hours+" hours early.":"You’re in the earliest group. Invite friends to help keep your spot."}</p>
+      <h2 className="mt-6" style={{fontSize:22}}>Your referral bonus</h2>
+      <p className="mt-2 text-gray-300">Share your link below. Each new friend who signs up through it and verifies their email earns you one referral. The more verified referrals you have, the higher you can rank. Finish in the top 100 for presale access 48 hours early.</p>
+      <p className="mt-3">{next?"Reach the top "+format(next.max)+" for access "+next.hours+" hours early.":"You’re in the earliest group. Invite friends to help keep your spot."}</p>
       <p className="mt-2 text-sm text-gray-400">Your rank can change until {data.cutoff?new Date(data.cutoff).toLocaleString():"72 hours before the standard presale"}. Updates every minute.</p>
       <label htmlFor="invite" className="mt-6 block font-semibold">Your referral link</label>
       <div className="mt-2 flex gap-2">
