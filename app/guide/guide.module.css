@@ -1,0 +1,29 @@
+.main {
+  width: min(90%, 900px);
+  margin: clamp(32px, 5vw, 72px) auto 80px;
+  display: grid;
+  justify-items: center;
+  gap: clamp(48px, 6vw, 88px);
+  text-align: center;
+}
+.offer {
+  display: grid;
+  grid-template-columns: minmax(0, 340px) minmax(0, 440px);
+  align-items: center;
+  justify-content: center;
+  gap: clamp(40px, 7vw, 96px);
+  width: 100%;
+}
+.cover {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  box-shadow: 0 16px 44px #0008;
+}
+.copy { width: 100%; min-width: 0; }
+.copy > div, .copy > section, .copy p { margin-inline: auto; }
+@media (max-width: 760px) {
+  .offer { grid-template-columns: minmax(0, 440px); justify-items: center; gap: 28px; }
+  .cover { width: min(48vw, 180px); }
+}
