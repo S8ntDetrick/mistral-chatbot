@@ -9,10 +9,10 @@ import {
 
 
 
-export function Signup({inline=false,campaign="join"}:{inline?:boolean;campaign?:"join"|"start"}){
+export function Signup({inline=false,campaign="join",guide=false}:{guide?:boolean;inline?:boolean;campaign?:"join"|"start"}){
   const start=campaign==="start";
-  const welcome=start?"/start/welcome":"/welcome";
-  const signInPath=start?"/start?mode=signin":"/join";
+  const welcome=guide?"/guide/download":start?"/start/welcome":"/welcome";
+  const signInPath=guide?"/guide":start?"/start?mode=signin":"/join";
   const [started,setStarted]=useState(false);
   const { isLoaded, isSignedIn } = useWaitlist();
   const [login,setLogin]=useState<boolean|null>(null);
@@ -95,7 +95,11 @@ export function Signup({inline=false,campaign="join"}:{inline?:boolean;campaign?
     return <a className="gold" href={start?"/start?mode=signin&return=account":welcome}>{start?"Open your account ↗":"Get your free ebook ↗"}</a>;
   }
   return <div className="entry">
-        {!inline && <>
+        {guide ? <>
+          <div className="eyebrow">Free ebook</div>
+          <h1>Get the <em>AI Founder’s Guide</em></h1>
+          <p className="lead">Enter your email to join the S8NT waitlist. Verify your code to download the free PDF.</p>
+        </> : !inline && <>
         <div className="eyebrow">{login?"Member sign in":start?"The road to 100,000":"Early access"}</div>
         <h1>{login?"Welcome back.":start?<>Together, we build <em>something greater.</em></>:<>A new era of <em>faith-based AI.</em></>}</h1>
         <p className="lead">{login?(start?"Sign in to your waitlist account.":"Sign in to access your free ebook and waitlist account."):start?"Help bring a Christian AI assistant to life. Be part of our goal of 100,000 verified supporters. Join the free waitlist and together, we can make this vision a reality.":"Study Scripture, explore history, and create images and documents with a Christian AI assistant. Join free and receive a complimentary ebook."}</p></>}
@@ -111,7 +115,7 @@ export function Signup({inline=false,campaign="join"}:{inline?:boolean;campaign?
           </> : <p role="status">{start?"Opening your account…":"Opening your ebook…"}</p>}</div>
           : <WaitlistAuth start={start} onVerified={()=>setStarted(true)} login={login} toggle={toggleMode}/>}
         {!inline && !login && start && <p className="incentive">S8NT is coming soon. Verify your email to join the waitlist and receive launch updates. No payment required.</p>}
-        {!inline && !login && !start && (
+        {!inline && !login && !guide && !start && (
           <p className="incentive" style={{display:"flex", alignItems:"center", gap:16, textAlign:"left"}}>
             <Image src="/Saintsandiconscover.png" alt="Saints & Icons book cover"
               width={1086} height={1448} sizes="84px"
