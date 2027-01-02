@@ -107,7 +107,7 @@ export function Signup({inline=false,campaign="join"}:{inline?:boolean;campaign?
         {coin ? <>
           <div className="eyebrow">#S8NTCOIN</div>
           <h1>{login?"Welcome back.":<>Introducing <em>S8NT Coin</em></>}</h1>
-          <p className="lead">{login?"Sign in to your S8NT waitlist account.":"Follow the launch of S8NT Coin, the upcoming token for the S8NT AI community. Join the free waitlist for project news and launch details by email."}</p>
+          <p className="lead">{login?"Sign in to your S8NT waitlist account.":"Join the free S8NT Coin waitlist for launch updates by email. Invite friends to climb the rankings and qualify for presale access up to 48 hours early."}</p>
         </> : guide ? <>
           <div className="eyebrow">Free ebook</div>
           <h1>Get the <em>AI Founder’s Guide</em></h1>
