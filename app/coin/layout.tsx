@@ -4,11 +4,11 @@ import {existsSync} from "node:fs";
 import styles from "./coin.module.css";
 
 export default function CoinLayout({children}:{children:React.ReactNode}){
-  const original=existsSync(process.cwd()+"/public/S8NT COIN.jpg");
+  const original=existsSync(process.cwd()+"/public/s8nt-coin.jpg");
   return <div className="s8">
     <Header/>
     <main className={styles.hero}>
-      {original ? <Image priority src="/S8NT%20COIN.jpg" alt="S8NT Coin" width={900} height={900} className={styles.art}/> :
+      {original ? <Image priority src="/s8nt-coin.jpg" alt="S8NT Coin" width={900} height={900} className={styles.art}/> :
         <div className={styles.medal} role="img" aria-label="S8NT Coin">
           <Image priority src="/logo.png" alt="" width={180} height={180}/>
           <span>S8NT COIN</span>
