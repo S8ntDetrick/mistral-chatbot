@@ -36,6 +36,7 @@ export default function DownloadGuide(){
   }
   return <section className="entry">
     <h1>AI Founder’s <em>Guide</em></h1>
+    <p className="lead">Explore how to turn an AI idea into a product with this free guide for founders.</p>
     <button className="gold" style={{marginTop:28}} disabled={busy} onClick={download}>
       {busy?"Preparing PDF…":"Download free PDF ↓"}
     </button>

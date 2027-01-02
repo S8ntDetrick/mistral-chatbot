@@ -17,7 +17,7 @@ export async function POST(request: Request) {
 
     const email = identity.email;
     const body = await request.json().catch(()=>null);
-    const campaign=body?.campaign==="guide"?"guide":body?.campaign==="start"?"start":"join";
+    const campaign=body?.campaign==="coin"?"coin":body?.campaign==="guide"?"guide":body?.campaign==="start"?"start":"join";
     const referralCode = typeof body?.referralCode === "string" && /^[a-f0-9]{24}$/i.test(body.referralCode) ? body.referralCode.toLowerCase() : null;
     const { data: userIdRegistered, error } = await supabaseAdmin.rpc(
       "register_campaign_waitlist_user",
