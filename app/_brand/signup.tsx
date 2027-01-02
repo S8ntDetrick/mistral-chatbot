@@ -9,6 +9,11 @@ import {
 
 
 
+function openAccount(path:unknown){
+  if(path!=="/welcome" && path!=="/guide/download" && path!=="/start/welcome") throw new Error("Invalid destination");
+  window.location.replace(path);
+}
+
 export function Signup({inline=false,campaign="join"}:{inline?:boolean;campaign?:"join"|"start"|"guide"}){
   const guide=campaign==="guide";
   const start=campaign==="start";
@@ -54,13 +59,8 @@ export function Signup({inline=false,campaign="join"}:{inline?:boolean;campaign?
         }
         if (!account.ok) throw new Error("Account unavailable");
         const profile=await account.json();
-        if (!guide || profile.signupCampaign==="guide") {
-          const accountDefault=start&&(inline||new URLSearchParams(window.location.search).get("return")==="account");
-          window.location.replace(profile.signupCampaign==="guide"?"/guide/download":
-            accountDefault&&profile.signupCampaign==="join"?"/welcome":welcome);
-          return;
-        }
-        // Older guide registrations were stored as join. Save their preference on return.
+        openAccount(profile.redirect);
+        return;
       }
       const response = await waitlistFetch("/api/waitlist/signup", {
         method: "POST",
@@ -79,14 +79,14 @@ export function Signup({inline=false,campaign="join"}:{inline?:boolean;campaign?
 
 
       const result=await response.json();
-      window.location.replace(result.redirect==="/guide/download"?"/guide/download":welcome);
+      openAccount(result.redirect);
     } catch {
       setError(
         login ? (start?"Unable to open your account. Please try again.":"Unable to open your ebook. Please try again.") : "Unable to complete registration. Please try again."
       );
       setLoading(false);
     }
-  }, [login, guide, start, welcome, signInPath, inline, campaign]);
+  }, [login, start, signInPath, campaign]);
 
   // Automatically register authenticated visitors.
 

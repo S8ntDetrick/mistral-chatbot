@@ -10,15 +10,24 @@ export default function DownloadGuide(){
     setBusy(true);
     setError("");
     try {
-      const response=await waitlistFetch("/api/waitlist/guide",{method:"POST"},"/guide");
+      const response=await waitlistFetch("/api/waitlist/guide",{method:"POST",headers:{Accept:"application/pdf"}},"/guide");
       if(response.status===401 || response.status===404){
         window.location.replace("/guide");
         return;
       }
       if(!response.ok) throw new Error();
-      const {url}=await response.json();
-      if(!url) throw new Error();
-      window.location.assign(url);
+      const pdf=await response.blob();
+      if(await pdf.slice(0,5).text()!=="%PDF-") throw new Error();
+      const link=document.createElement("a");
+      link.href=URL.createObjectURL(pdf);
+      link.download="AI-Founders-Guide.pdf";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+      const saved=await waitlistFetch("/api/waitlist/guide",{method:"PATCH"},"/guide").catch(()=>null);
+      if(saved?.ok) window.location.replace("/start/welcome");
+      else setError("Your download started, but we couldn’t save your progress.");
     } catch {
       setError("Couldn’t open your PDF. Try again or verify your email.");
     } finally {

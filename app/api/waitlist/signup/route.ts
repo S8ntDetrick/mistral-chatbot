@@ -1,3 +1,4 @@
+import {destination} from "../destination";
 import { waitlistIdentity } from "@/lib/waitlistIdentity";
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
@@ -39,13 +40,13 @@ export async function POST(request: Request) {
     }
 
     const profile = await supabaseAdmin.from("waitlist_users")
-      .select("signup_campaign").eq("id",userIdRegistered).single();
+      .select("signup_campaign,guide_downloaded_at").eq("id",userIdRegistered).single();
     if (profile.error || !profile.data) {
       return NextResponse.json({error:"Unable to retrieve account."},{status:500});
     }
     return NextResponse.json({
       success: true,
-      redirect: profile.data.signup_campaign==="guide"?"/guide/download":campaign==="start"?"/start/welcome":"/welcome",
+      redirect: destination(profile.data),
     });
   } catch {
     return NextResponse.json(
