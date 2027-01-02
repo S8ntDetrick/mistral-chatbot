@@ -10,15 +10,16 @@ import {
 
 
 function openAccount(path:unknown){
-  if(path!=="/welcome" && path!=="/guide/download" && path!=="/start/welcome") throw new Error("Invalid destination");
+  if(path!=="/coin/welcome" && path!=="/welcome" && path!=="/guide/download" && path!=="/start/welcome") throw new Error("Invalid destination");
   window.location.replace(path);
 }
 
-export function Signup({inline=false,campaign="join"}:{inline?:boolean;campaign?:"join"|"start"|"guide"}){
+export function Signup({inline=false,campaign="join"}:{inline?:boolean;campaign?:"join"|"start"|"guide"|"coin"}){
+  const coin=campaign==="coin";
   const guide=campaign==="guide";
   const start=campaign==="start";
   const welcome=guide?"/guide/download":start?"/start/welcome":"/welcome";
-  const signInPath=guide?"/guide":start?"/start?mode=signin":"/join";
+  const signInPath=coin?"/coin":guide?"/guide":start?"/start?mode=signin":"/join";
   const [started,setStarted]=useState(false);
   const { isLoaded, isSignedIn } = useWaitlist();
   const [login,setLogin]=useState<boolean|null>(null);
@@ -50,16 +51,18 @@ export function Signup({inline=false,campaign="join"}:{inline?:boolean;campaign?
     setError("");
 
     try {
-      if (login) {
+      const coinGuide = campaign==="guide" && new URLSearchParams(window.location.search).get("from")==="coin";
+      if (login || coinGuide) {
         const account = await waitlistFetch("/api/waitlist/account",{},signInPath);
         if (account.status === 404) {
+          if (coinGuide) { window.location.replace("/guide"); return; }
           setNeedsSignup(true);
           setLoading(false);
           return;
         }
         if (!account.ok) throw new Error("Account unavailable");
         const profile=await account.json();
-        openAccount(profile.redirect);
+        openAccount(coinGuide && profile.signupCampaign==="coin" ? "/guide/download" : profile.redirect);
         return;
       }
       const response = await waitlistFetch("/api/waitlist/signup", {
@@ -82,7 +85,7 @@ export function Signup({inline=false,campaign="join"}:{inline?:boolean;campaign?
       openAccount(result.redirect);
     } catch {
       setError(
-        login ? (start?"Unable to open your account. Please try again.":"Unable to open your ebook. Please try again.") : "Unable to complete registration. Please try again."
+        login ? (start||campaign==="coin"?"Unable to open your account. Please try again.":"Unable to open your ebook. Please try again.") : "Unable to complete registration. Please try again."
       );
       setLoading(false);
     }
@@ -101,7 +104,11 @@ export function Signup({inline=false,campaign="join"}:{inline?:boolean;campaign?
     return <a className="gold" href={start?"/start?mode=signin&return=account":welcome}>{start?"Open your account ↗":"Get your free ebook ↗"}</a>;
   }
   return <div className="entry">
-        {guide ? <>
+        {coin ? <>
+          <div className="eyebrow">#S8NTCOIN</div>
+          <h1>{login?"Welcome back.":<>Introducing <em>S8NT Coin</em></>}</h1>
+          <p className="lead">{login?"Sign in to your S8NT waitlist account.":"Follow the launch of S8NT Coin, the upcoming token for the S8NT AI community. Join the free waitlist for project news and launch details by email."}</p>
+        </> : guide ? <>
           <div className="eyebrow">Free ebook</div>
           <h1>Get the <em>AI Founder’s Guide</em></h1>
           <p className="lead">Enter your email to join the S8NT waitlist. Verify your code to download the free PDF.</p>
@@ -118,10 +125,10 @@ export function Signup({inline=false,campaign="join"}:{inline?:boolean;campaign?
             <p role="alert">{error}</p>
             <button onClick={completeRegistration} disabled={loading}>Try again</button>
             <button onClick={()=>void signOut({redirectUrl:signInPath})}>Sign out</button>
-          </> : <p role="status">{start?"Opening your account…":"Opening your ebook…"}</p>}</div>
+          </> : <p role="status">{start||coin?"Opening your account…":"Opening your ebook…"}</p>}</div>
           : <WaitlistAuth start={start} onVerified={()=>setStarted(true)} login={login} toggle={toggleMode}/>}
         {!inline && !login && start && <p className="incentive">S8NT is coming soon. Verify your email to join the waitlist and receive launch updates. No payment required.</p>}
-        {!inline && !login && !guide && !start && (
+        {!inline && !login && !guide && !coin && !start && (
           <p className="incentive" style={{display:"flex", alignItems:"center", gap:16, textAlign:"left"}}>
             <Image src="/Saintsandiconscover.png" alt="Saints & Icons book cover"
               width={1086} height={1448} sizes="84px"

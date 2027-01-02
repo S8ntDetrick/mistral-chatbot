@@ -1,0 +1,7 @@
+.hero{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6vw;align-items:center;justify-items:center;padding:60px 0}
+.art,.medal{width:min(92%,420px);height:auto}
+.medal{aspect-ratio:1;border-radius:50%;background:repeating-conic-gradient(#ffc573 0deg 1deg,#945113 1deg 2deg);display:grid;place-items:center;position:relative;box-shadow:0 0 90px #ff941624,0 7px 0 #804213;transform:rotate(-10deg)}
+.medal:before{content:"";position:absolute;inset:3%;border-radius:50%;background:radial-gradient(ellipse at 35% 20%,#4c3118,#0b0804 72%);border:5px double #ffb951;box-shadow:inset 0 0 24px #ff9a2555}
+.medal img{width:47%;height:auto;position:relative;margin-bottom:10%}
+.medal span{position:absolute;bottom:17%;font-size:clamp(10px,1.4vw,18px);font-weight:bold;letter-spacing:.28em;color:#ffcb82}
+@media(max-width:760px){.hero{grid-template-columns:1fr;gap:32px;padding:28px 0 48px}.art,.medal{width:min(48vw,210px)}}
