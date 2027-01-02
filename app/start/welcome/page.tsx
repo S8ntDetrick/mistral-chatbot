@@ -29,17 +29,17 @@ export default function StartWelcome(){
 }
 
 function EbookNavigation(){
- const [seen,setSeen]=useState(false);
+ const [ebook,setEbook]=useState<string|null>(null);
  useEffect(()=>{
   const ctrl=new AbortController();
   async function load(){
    try{
     const res=await waitlistFetch("/api/waitlist/account",{signal:ctrl.signal},"/start?mode=signin");
-    if(res.ok){const data=await res.json();if(!ctrl.signal.aborted)setSeen(data.ebookSeen===true);}
+    if(res.ok){const data=await res.json();if(!ctrl.signal.aborted)setEbook(data.signupCampaign==="guide"?"/guide/download":data.ebookSeen?"/welcome":null);}
    }catch{}
   }
   void load();
   return()=>ctrl.abort();
  },[]);
- return seen?<Link href="/welcome">My Ebook</Link>:null;
+ return ebook?<Link href={ebook}>My Ebook</Link>:null;
 }

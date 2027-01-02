@@ -16,9 +16,9 @@ export async function POST(request: Request) {
 
     const email = identity.email;
     const body = await request.json().catch(()=>null);
-    const campaign=body?.campaign==="start"?"start":"join";
+    const campaign=body?.campaign==="guide"?"guide":body?.campaign==="start"?"start":"join";
     const referralCode = typeof body?.referralCode === "string" && /^[a-f0-9]{24}$/i.test(body.referralCode) ? body.referralCode.toLowerCase() : null;
-    const { error } = await supabaseAdmin.rpc(
+    const { data: userIdRegistered, error } = await supabaseAdmin.rpc(
       "register_campaign_waitlist_user",
       {
         p_email: email,
@@ -38,9 +38,14 @@ export async function POST(request: Request) {
       );
     }
 
+    const profile = await supabaseAdmin.from("waitlist_users")
+      .select("signup_campaign").eq("id",userIdRegistered).single();
+    if (profile.error || !profile.data) {
+      return NextResponse.json({error:"Unable to retrieve account."},{status:500});
+    }
     return NextResponse.json({
       success: true,
-      redirect: campaign==="start"?"/start/welcome":"/welcome",
+      redirect: profile.data.signup_campaign==="guide"?"/guide/download":campaign==="start"?"/start/welcome":"/welcome",
     });
   } catch {
     return NextResponse.json(

@@ -9,7 +9,8 @@ import {
 
 
 
-export function Signup({inline=false,campaign="join",guide=false}:{guide?:boolean;inline?:boolean;campaign?:"join"|"start"}){
+export function Signup({inline=false,campaign="join"}:{inline?:boolean;campaign?:"join"|"start"|"guide"}){
+  const guide=campaign==="guide";
   const start=campaign==="start";
   const welcome=guide?"/guide/download":start?"/start/welcome":"/welcome";
   const signInPath=guide?"/guide":start?"/start?mode=signin":"/join";
@@ -53,9 +54,13 @@ export function Signup({inline=false,campaign="join",guide=false}:{guide?:boolea
         }
         if (!account.ok) throw new Error("Account unavailable");
         const profile=await account.json();
-        const accountDefault=start&&(inline||new URLSearchParams(window.location.search).get("return")==="account");
-        window.location.replace(accountDefault&&profile.signupCampaign==="join"?"/welcome":welcome);
-        return;
+        if (!guide || profile.signupCampaign==="guide") {
+          const accountDefault=start&&(inline||new URLSearchParams(window.location.search).get("return")==="account");
+          window.location.replace(profile.signupCampaign==="guide"?"/guide/download":
+            accountDefault&&profile.signupCampaign==="join"?"/welcome":welcome);
+          return;
+        }
+        // Older guide registrations were stored as join. Save their preference on return.
       }
       const response = await waitlistFetch("/api/waitlist/signup", {
         method: "POST",
@@ -73,14 +78,15 @@ export function Signup({inline=false,campaign="join",guide=false}:{guide?:boolea
       }
 
 
-      window.location.replace(welcome);
+      const result=await response.json();
+      window.location.replace(result.redirect==="/guide/download"?"/guide/download":welcome);
     } catch {
       setError(
         login ? (start?"Unable to open your account. Please try again.":"Unable to open your ebook. Please try again.") : "Unable to complete registration. Please try again."
       );
       setLoading(false);
     }
-  }, [login, start, welcome, signInPath, inline, campaign]);
+  }, [login, guide, start, welcome, signInPath, inline, campaign]);
 
   // Automatically register authenticated visitors.
 
